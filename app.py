@@ -12,6 +12,8 @@ import json
 import os
 import sqlite3
 import stripe
+from datetime import datetime, timezone
+from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from urllib.request import urlopen
 
@@ -23,6 +25,8 @@ app.secret_key = os.getenv("FLASK_SECRET_KEY", "change-this-admin-secret")
 stripe.api_key = os.getenv("STRIPE_SECRET_KEY") or os.getenv("STRIPE_KEY")
 
 LOW_STOCK_THRESHOLD = int(os.getenv("LOW_STOCK_THRESHOLD", "3"))
+APP_DIR = Path(__file__).resolve().parent
+DATABASE_PATH = Path(os.getenv("DATABASE_PATH", APP_DIR / "links.db"))
 
 
 def get_base_url():
@@ -33,7 +37,7 @@ def get_base_url():
 
 
 def get_db_connection():
-    conn = sqlite3.connect("links.db")
+    conn = sqlite3.connect(DATABASE_PATH)
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -171,6 +175,10 @@ def init_db():
     columns = [row[1] for row in c.fetchall()]
     if "stripe_session_id" not in columns:
         c.execute("ALTER TABLE links ADD COLUMN stripe_session_id TEXT")
+    if "assigned_at" not in columns:
+        c.execute("ALTER TABLE links ADD COLUMN assigned_at TEXT")
+    if "assigned_vin" not in columns:
+        c.execute("ALTER TABLE links ADD COLUMN assigned_vin TEXT")
     conn.commit()
     conn.close()
 
@@ -208,19 +216,21 @@ def get_admin_dashboard_data():
     total = c.fetchone()[0]
     c.execute(
         """
-        SELECT id, url, status
+        SELECT id, url, status, stripe_session_id, assigned_at, assigned_vin
         FROM links
-        ORDER BY id DESC
-        LIMIT 12
+        ORDER BY
+            CASE WHEN status = 'used' THEN 0 ELSE 1 END,
+            assigned_at DESC,
+            id DESC
         """
     )
-    recent_links = c.fetchall()
+    links = c.fetchall()
     conn.close()
     return {
         "available": available,
         "used": used,
         "total": total,
-        "recent_links": recent_links,
+        "links": links,
         "low_stock_threshold": LOW_STOCK_THRESHOLD,
     }
 
@@ -326,9 +336,14 @@ def success():
         conn.close()
         return "<h2>❌ Sold Out.</h2>"
 
+    assigned_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
     c.execute(
-        "UPDATE links SET status='used', stripe_session_id=? WHERE id=?",
-        (session_id, row["id"]),
+        """
+        UPDATE links
+        SET status='used', stripe_session_id=?, assigned_at=?, assigned_vin=?
+        WHERE id=?
+        """,
+        (session_id, assigned_at, vin, row["id"]),
     )
     conn.commit()
     conn.close()
@@ -372,6 +387,50 @@ def admin():
     return render_template("admin.html", message=message, **dashboard)
 
 
+@app.route("/admin/links/<link_status>")
+def admin_links(link_status):
+    redirect_response = require_admin()
+    if redirect_response:
+        return redirect_response
+
+    if link_status not in {"available", "used"}:
+        abort(404)
+
+    conn = get_db_connection()
+    if link_status == "used":
+        rows = conn.execute(
+            """
+            SELECT id, url, stripe_session_id, assigned_at, assigned_vin
+            FROM links
+            WHERE status = 'used'
+            ORDER BY assigned_at DESC, id DESC
+            LIMIT 20
+            """
+        ).fetchall()
+        title = "Last 20 used links"
+        description = "The most recently assigned links, newest first."
+    else:
+        rows = conn.execute(
+            """
+            SELECT id, url, stripe_session_id, assigned_at, assigned_vin
+            FROM links
+            WHERE status = 'unused'
+            ORDER BY id ASC
+            """
+        ).fetchall()
+        title = "All available links"
+        description = "Every link currently ready for a future paid order."
+    conn.close()
+
+    return render_template(
+        "admin_links.html",
+        rows=rows,
+        link_status=link_status,
+        title=title,
+        description=description,
+    )
+
+
 @app.route("/admin/add-links", methods=["POST"])
 def admin_add_links():
     redirect_response = require_admin()
@@ -388,7 +447,11 @@ def admin_add_links():
     conn = get_db_connection()
     c = conn.cursor()
     c.executemany(
-        "INSERT INTO links (url, status, stripe_session_id) VALUES (?, 'unused', NULL)",
+        """
+        INSERT INTO links
+            (url, status, stripe_session_id, assigned_at, assigned_vin)
+        VALUES (?, 'unused', NULL, NULL, NULL)
+        """,
         [(link,) for link in cleaned_links],
     )
     conn.commit()

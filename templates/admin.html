@@ -87,10 +87,35 @@
         }
 
         .stat {
+            display: block;
             padding: 18px;
             border: 1px solid var(--line);
             border-radius: 18px;
             background: #fbfdff;
+            color: inherit;
+            text-decoration: none;
+        }
+
+        .stat-link {
+            border-color: rgba(29, 155, 98, 0.3);
+            background: linear-gradient(145deg, rgba(29, 155, 98, 0.14), #fbfdff);
+            box-shadow: 0 10px 24px rgba(29, 155, 98, 0.1);
+            cursor: pointer;
+            transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+        }
+
+        .stat-link:hover,
+        .stat-link:focus-visible {
+            transform: translateY(-2px);
+            border-color: var(--green);
+            box-shadow: 0 14px 28px rgba(29, 155, 98, 0.18);
+            outline: none;
+        }
+
+        .stat-link .stat-label::after {
+            content: "  →";
+            color: var(--green-dark);
+            font-weight: 800;
         }
 
         .stat-number {
@@ -165,7 +190,8 @@
             margin-top: 18px;
             border: 1px solid var(--line);
             border-radius: 18px;
-            overflow: hidden;
+            overflow: auto;
+            max-height: 560px;
         }
 
         table {
@@ -213,6 +239,50 @@
             color: var(--slate);
         }
 
+        .url-cell a {
+            color: var(--green-dark);
+            font-weight: 700;
+        }
+
+        .audit-toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: end;
+            gap: 14px;
+            margin-top: 12px;
+        }
+
+        .search-box {
+            width: min(100%, 420px);
+            padding: 12px 14px;
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            font: inherit;
+        }
+
+        .audit-count {
+            color: var(--slate);
+            font-size: 0.9rem;
+        }
+
+        .detail {
+            color: var(--slate);
+            font-size: 0.82rem;
+            line-height: 1.5;
+            word-break: break-all;
+        }
+
+        .not-recorded {
+            color: var(--gold);
+            font-weight: 700;
+        }
+
+        thead {
+            position: sticky;
+            top: 0;
+            z-index: 1;
+        }
+
         @media (max-width: 900px) {
             .grid,
             .stats {
@@ -246,14 +316,14 @@
             <section class="panel">
                 <h2>Stock overview</h2>
                 <div class="stats">
-                    <div class="stat">
+                    <a class="stat stat-link" href="{{ url_for('admin_links', link_status='available') }}" target="_blank" rel="noopener">
                         <span class="stat-number">{{ available }}</span>
                         <div class="stat-label">Available links</div>
-                    </div>
-                    <div class="stat">
+                    </a>
+                    <a class="stat stat-link" href="{{ url_for('admin_links', link_status='used') }}" target="_blank" rel="noopener">
                         <span class="stat-number">{{ used }}</span>
                         <div class="stat-label">Used links</div>
-                    </div>
+                    </a>
                     <div class="stat">
                         <span class="stat-number">{{ total }}</span>
                         <div class="stat-label">Total links</div>
@@ -286,7 +356,12 @@
         </div>
 
         <section class="panel" style="margin-top: 20px;">
-            <h2>Recent links</h2>
+            <h2>Link assignment history</h2>
+            <div class="subtext">Used links appear first. Click a link to open the report, or search by link, VIN, ID, or payment session.</div>
+            <div class="audit-toolbar">
+                <input class="search-box" id="link-search" type="search" placeholder="Search complaint details…" aria-label="Search link history">
+                <div class="audit-count"><span id="visible-count">{{ links|length }}</span> of {{ links|length }} links</div>
+            </div>
             <div class="table-wrap">
                 <table>
                     <thead>
@@ -294,17 +369,32 @@
                             <th>ID</th>
                             <th>Link</th>
                             <th>Status</th>
+                            <th>Assigned</th>
+                            <th>Order details</th>
                         </tr>
                     </thead>
                     <tbody>
-                        {% for row in recent_links %}
-                        <tr>
+                        {% for row in links %}
+                        <tr class="audit-row">
                             <td>{{ row["id"] }}</td>
-                            <td class="url-cell">{{ row["url"] }}</td>
+                            <td class="url-cell"><a href="{{ row['url'] }}" target="_blank" rel="noopener noreferrer">{{ row["url"] }}</a></td>
                             <td>
                                 <span class="status-pill status-{{ row['status'] }}">
                                     {{ row["status"] }}
                                 </span>
+                            </td>
+                            <td>
+                                {% if row["assigned_at"] %}
+                                <time class="assigned-time" datetime="{{ row['assigned_at'] }}">{{ row["assigned_at"] }}</time>
+                                {% elif row["status"] == "used" %}
+                                <span class="not-recorded">Not recorded</span>
+                                {% else %}
+                                <span class="detail">Not assigned</span>
+                                {% endif %}
+                            </td>
+                            <td class="detail">
+                                {% if row["assigned_vin"] %}<strong>VIN:</strong> {{ row["assigned_vin"] }}<br>{% endif %}
+                                {% if row["stripe_session_id"] %}<strong>Payment:</strong> {{ row["stripe_session_id"] }}{% else %}—{% endif %}
                             </td>
                         </tr>
                         {% endfor %}
@@ -313,5 +403,31 @@
             </div>
         </section>
     </div>
+    <script>
+        document.querySelectorAll(".assigned-time").forEach((element) => {
+            const date = new Date(element.dateTime);
+            if (!Number.isNaN(date.getTime())) {
+                element.textContent = date.toLocaleString([], {
+                    dateStyle: "medium",
+                    timeStyle: "short"
+                });
+                element.title = `${element.dateTime} (UTC)`;
+            }
+        });
+
+        const search = document.getElementById("link-search");
+        const rows = [...document.querySelectorAll(".audit-row")];
+        const visibleCount = document.getElementById("visible-count");
+        search.addEventListener("input", () => {
+            const query = search.value.trim().toLowerCase();
+            let visible = 0;
+            rows.forEach((row) => {
+                const matches = !query || row.textContent.toLowerCase().includes(query);
+                row.hidden = !matches;
+                if (matches) visible += 1;
+            });
+            visibleCount.textContent = visible;
+        });
+    </script>
 </body>
 </html>
