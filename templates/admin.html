@@ -377,7 +377,7 @@
                         {% for row in links %}
                         <tr class="audit-row">
                             <td>{{ row["id"] }}</td>
-                            <td class="url-cell"><a href="{{ row['url'] }}" target="_blank" rel="noopener noreferrer">{{ row["url"] }}</a></td>
+                            <td class="url-cell"><a href="{{ row['url']|clean_url }}" target="_blank" rel="noopener noreferrer">{{ row["url"]|clean_url }}</a></td>
                             <td>
                                 <span class="status-pill status-{{ row['status'] }}">
                                     {{ row["status"] }}

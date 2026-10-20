@@ -124,6 +124,15 @@
             background: linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(244, 248, 251, 0.92));
         }
 
+        .offer {
+            display: grid;
+            grid-template-columns: auto minmax(0, 1fr);
+            column-gap: 18px;
+            align-items: center;
+            padding: 15px 18px;
+            text-align: left;
+        }
+
         .panel-title {
             margin: 0 0 8px;
             font-size: 1rem;
@@ -181,6 +190,7 @@
         }
 
         .price {
+            grid-row: 1 / 3;
             font-size: 3rem;
             line-height: 1;
             letter-spacing: -0.06em;
@@ -188,13 +198,14 @@
         }
 
         .price-note {
-            margin-top: 6px;
-            color: var(--slate);
+            margin: 0;
+            color: var(--navy);
             font-size: 0.92rem;
+            font-weight: 800;
         }
 
         .flow-note {
-            margin-top: 10px;
+            margin-top: 2px;
             color: var(--slate);
             font-size: 0.9rem;
             line-height: 1.45;
@@ -225,14 +236,12 @@
         }
 
         .trust {
-            display: flex;
-            justify-content: center;
-            gap: 10px;
-            flex-wrap: wrap;
             margin-top: 12px;
         }
 
         .chip {
+            display: block;
+            width: 100%;
             padding: 8px 11px;
             border: 1px solid var(--line);
             border-radius: 999px;
@@ -259,25 +268,180 @@
             text-decoration: underline;
         }
 
-        @media (max-width: 540px) {
+        .analysis-card {
+            display: block;
+            margin: 0 0 12px;
+            padding: 13px 15px;
+            border: 1px solid rgba(29, 155, 98, 0.22);
+            border-radius: 16px;
+            background: linear-gradient(145deg, rgba(29, 155, 98, 0.1), rgba(255, 255, 255, 0.96));
+            color: inherit;
+            text-align: left;
+            text-decoration: none;
+            transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+        }
+
+        .analysis-card:hover,
+        .analysis-card:focus-visible {
+            transform: translateY(-1px);
+            border-color: var(--green);
+            box-shadow: 0 10px 24px rgba(29, 155, 98, 0.14);
+            outline: none;
+        }
+
+        .analysis-kicker {
+            color: var(--green-dark);
+            font-size: 0.76rem;
+            font-weight: 800;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+        }
+
+        .analysis-title {
+            margin-top: 4px;
+            font-size: 1rem;
+            font-weight: 800;
+        }
+
+        .analysis-copy {
+            margin: 4px 0 9px;
+            color: var(--slate);
+            font-size: 0.88rem;
+            line-height: 1.5;
+        }
+
+        .analysis-link {
+            display: inline-block;
+            color: var(--green-dark);
+            font-size: 0.82rem;
+            font-weight: 800;
+            text-decoration: underline;
+            text-underline-offset: 3px;
+        }
+
+        .analysis-link:hover,
+        .analysis-link:focus-visible {
+            color: var(--navy);
+        }
+
+        @media (max-width: 760px) {
+            .wrap {
+                display: block;
+                padding: 8px;
+            }
+
             .card {
-                padding: 18px 16px;
-                border-radius: 24px;
+                padding: 14px 12px 18px;
+                border-radius: 22px;
             }
 
             .logo {
-                width: 96px;
-                height: 96px;
-                padding: 9px;
-                border-radius: 24px;
-            }
-
-            .logo img {
+                width: 68px;
+                height: 68px;
+                margin-bottom: 8px;
+                padding: 7px;
                 border-radius: 18px;
             }
 
+            .logo img {
+                border-radius: 13px;
+            }
+
+            .brand-name {
+                font-size: 1.65rem;
+            }
+
+            .proof-top {
+                margin-bottom: 10px;
+                font-size: 1rem;
+            }
+
+            .eyebrow {
+                margin-bottom: 10px;
+                padding: 7px 10px;
+                font-size: 0.72rem;
+                letter-spacing: 0.04em;
+            }
+
+            .vin-panel,
+            .offer {
+                margin-bottom: 10px;
+                padding: 13px;
+                border-radius: 17px;
+            }
+
+            .panel-title {
+                margin-bottom: 4px;
+            }
+
+            .panel-copy {
+                margin-bottom: 10px;
+                font-size: 0.83rem;
+            }
+
+            .vin-field {
+                min-height: 52px;
+                padding: 12px;
+                border-radius: 13px;
+                font-size: 0.94rem;
+                letter-spacing: 0.04em;
+            }
+
+            .vin-status {
+                min-height: 0;
+                margin-top: 8px;
+                padding: 10px;
+            }
+
+            .offer {
+                column-gap: 12px;
+            }
+
             .price {
-                font-size: 2.6rem;
+                grid-row: 1 / 3;
+                font-size: 2.45rem;
+            }
+
+            .price-note {
+                margin: 0;
+                font-weight: 800;
+                color: var(--navy);
+            }
+
+            .flow-note {
+                margin-top: 2px;
+                font-size: 0.78rem;
+                line-height: 1.3;
+            }
+
+            .btn {
+                min-height: 58px;
+                border-radius: 15px;
+                font-size: 1.02rem;
+                box-shadow: 0 14px 28px rgba(23, 120, 76, 0.22);
+            }
+
+            .trust {
+                margin-top: 10px;
+            }
+
+            .chip {
+                padding: 7px 8px;
+                font-size: 0.7rem;
+            }
+
+            .analysis-card {
+                padding: 12px;
+                border-radius: 14px;
+            }
+
+            .analysis-copy {
+                margin-bottom: 11px;
+                font-size: 0.82rem;
+            }
+
+            .help {
+                margin-top: 10px;
             }
         }
     </style>
@@ -304,7 +468,7 @@
                         type="text"
                         inputmode="text"
                         autocomplete="off"
-                        placeholder="Enter 17-character VIN"
+                        placeholder="Enter VIN (17 characters)"
                         maxlength="17"
                         required
                     >
@@ -317,17 +481,22 @@
                     <div class="flow-note">Apple Pay or card checkout available through Stripe</div>
                 </section>
 
+                <a class="analysis-card" href="https://www.cartrustai.com" target="_blank" rel="noopener noreferrer" aria-label="Preview the free AI report review on CarTrustAI">
+                    <div class="analysis-kicker">Free AI report review</div>
+                    <div class="analysis-title">Make your report easier to understand</div>
+                    <p class="analysis-copy">After purchase, upload your report PDF to CarTrustAI for free AI-powered risk and buyer guidance.</p>
+                    <span class="analysis-link">Preview the free AI review ↗</span>
+                </a>
+
                 <button class="btn" id="buy-button" type="submit" disabled>Verify VIN to Continue</button>
             </form>
 
             <div class="trust">
-                <div class="chip">Vehicle verified first</div>
-                <div class="chip">Stripe powered checkout</div>
-                <div class="chip">Apple Pay supported</div>
+                <div class="chip">VIN verified &nbsp;•&nbsp; Stripe secure &nbsp;•&nbsp; Apple Pay</div>
             </div>
 
             <div class="help">
-                Need help? <a href="https://instagram.com/clearvinreport" target="_blank" rel="noopener noreferrer">@clearvinreport</a>
+                Need help? <a href="mailto:clearvinreport.org@gmail.com">clearvinreport.org@gmail.com</a>
             </div>
         </main>
     </div>

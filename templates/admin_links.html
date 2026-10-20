@@ -20,12 +20,27 @@
         th, td { padding: 13px 14px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
         th { background: #f8fbfd; color: var(--slate); font-size: .8rem; letter-spacing: .05em; text-transform: uppercase; }
         td { font-size: .92rem; }
-        .url { min-width: 280px; word-break: break-all; }
-        .url a { color: var(--green-dark); font-weight: 700; }
+        .url { min-width: 280px; }
+        .open-link { display: inline-block; padding: 8px 11px; border-radius: 10px; background: var(--green); color: white; font-weight: 800; text-decoration: none; }
+        .open-link:hover, .open-link:focus-visible { background: var(--green-dark); }
+        .url-text { margin-top: 7px; color: var(--slate); font-size: .78rem; overflow-wrap: anywhere; word-break: break-word; }
         .detail { color: var(--slate); font-size: .82rem; line-height: 1.55; word-break: break-all; }
         .missing { color: #a86f00; font-weight: 700; }
         .empty { padding: 34px; text-align: center; color: var(--slate); }
-        @media (max-width: 650px) { .header { align-items: flex-start; flex-direction: column; } .panel { padding: 18px; } }
+        @media (max-width: 650px) {
+            .shell { width: min(100% - 16px, 1180px); padding-top: 8px; }
+            .header { align-items: flex-start; flex-direction: column; }
+            .panel { padding: 16px; border-radius: 18px; }
+            .table-wrap { overflow: visible; border: 0; }
+            table, tbody { display: block; }
+            thead { display: none; }
+            tr { display: block; margin-bottom: 12px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 15px; background: #fff; box-shadow: 0 8px 22px rgba(19,36,58,.06); }
+            td { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+            td:last-child { border-bottom: 0; }
+            td::before { content: attr(data-label); color: var(--slate); font-size: .74rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+            .url { min-width: 0; }
+            .url-text { grid-column: 2; }
+        }
     </style>
 </head>
 <body>
@@ -47,13 +62,18 @@
                     <tbody>
                     {% for row in rows %}
                         <tr>
-                            <td>{{ row["id"] }}</td>
-                            <td class="url"><a href="{{ row['url'] }}" target="_blank" rel="noopener noreferrer">{{ row["url"] }}</a></td>
+                            <td data-label="ID">{{ row["id"] }}</td>
+                            <td class="url" data-label="Link">
+                                <div>
+                                    <a class="open-link" href="{{ row['url']|clean_url }}" target="_blank" rel="noopener noreferrer">Open report ↗</a>
+                                    <div class="url-text">{{ row["url"]|clean_url }}</div>
+                                </div>
+                            </td>
                             {% if link_status == 'used' %}
-                            <td>
+                            <td data-label="Assigned">
                                 {% if row["assigned_at"] %}<time class="assigned-time" datetime="{{ row['assigned_at'] }}">{{ row["assigned_at"] }}</time>{% else %}<span class="missing">Not recorded</span>{% endif %}
                             </td>
-                            <td class="detail">
+                            <td class="detail" data-label="Order">
                                 {% if row["assigned_vin"] %}<strong>VIN:</strong> {{ row["assigned_vin"] }}<br>{% endif %}
                                 {% if row["stripe_session_id"] %}<strong>Payment:</strong> {{ row["stripe_session_id"] }}{% else %}—{% endif %}
                             </td>

@@ -12,6 +12,7 @@ import json
 import os
 import sqlite3
 import stripe
+import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
@@ -76,6 +77,17 @@ def normalize_vin(vin):
     return "".join((vin or "").upper().split())
 
 
+@app.template_filter("clean_url")
+def normalize_link_url(url):
+    """Remove invisible formatting characters commonly added during copy/paste."""
+    return "".join(
+        char
+        for char in (url or "").strip()
+        if unicodedata.category(char) != "Cf"
+        and char not in "\r\n\t\ufffc\ufffd"
+    )
+
+
 def decode_vin(vin):
     normalized_vin = normalize_vin(vin)
 
@@ -130,6 +142,7 @@ def decode_vin(vin):
 
 
 def build_forward_url(base_url, vin):
+    base_url = normalize_link_url(base_url)
     query_param = os.getenv("FORWARD_VIN_QUERY_PARAM", "").strip()
     if not query_param or not vin:
         return base_url
@@ -179,6 +192,11 @@ def init_db():
         c.execute("ALTER TABLE links ADD COLUMN assigned_at TEXT")
     if "assigned_vin" not in columns:
         c.execute("ALTER TABLE links ADD COLUMN assigned_vin TEXT")
+    c.execute("SELECT id, url FROM links")
+    for row_id, url in c.fetchall():
+        cleaned_url = normalize_link_url(url)
+        if cleaned_url != url:
+            c.execute("UPDATE links SET url=? WHERE id=?", (cleaned_url, row_id))
     conn.commit()
     conn.close()
 
@@ -438,7 +456,7 @@ def admin_add_links():
         return redirect_response
 
     raw_links = request.form.get("links", "")
-    lines = [line.strip() for line in raw_links.splitlines()]
+    lines = [normalize_link_url(line) for line in raw_links.splitlines()]
     cleaned_links = [line for line in lines if line]
 
     if not cleaned_links:
