@@ -219,13 +219,15 @@
 
         .account-nav {
             display: flex;
-            justify-content: flex-end;
-            margin-bottom: 10px;
+            justify-content: center;
+            margin-top: 12px;
         }
 
         .account-link {
             display: inline-flex;
             align-items: center;
+            justify-content: center;
+            width: 100%;
             min-height: 44px;
             padding: 8px 13px;
             border-radius: 10px;
@@ -417,11 +419,6 @@
 <body>
     <div class="wrap">
         <main class="card">
-            <nav class="account-nav" aria-label="Account">
-                <a class="account-link" href="{{ url_for('account') if customer else url_for('customer_auth', mode='sign-in') }}">
-                    {{ 'My Reports' if customer else 'Sign in / My Reports' }}
-                </a>
-            </nav>
             <div class="logo">
                 <img src="/static/logo.png" alt="ClearVINReport logo">
             </div>
@@ -461,6 +458,12 @@
 
                 <button class="btn" id="buy-button" type="submit" disabled>Verify VIN to Continue</button>
             </form>
+
+            <nav class="account-nav" aria-label="Account">
+                <a class="account-link" href="{{ url_for('account') if customer else url_for('customer_auth', mode='sign-in') }}">
+                    {{ 'My Reports' if customer else 'Sign in' }}
+                </a>
+            </nav>
 
             {% if public_pack.enabled %}
             {% call holiday_offer(public_pack, money(public_pack.price)) %}
