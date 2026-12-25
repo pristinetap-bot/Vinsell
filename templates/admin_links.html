@@ -65,7 +65,8 @@
                             <td data-label="ID">{{ row["id"] }}</td>
                             <td class="url" data-label="Link">
                                 <div>
-                                    <a class="open-link" href="{{ row['url']|clean_url }}" target="_blank" rel="noopener noreferrer">Open report ↗</a>
+                                    {% set safe_url = row['url']|safe_report_url %}
+                                    {% if safe_url %}<a class="open-link" href="{{ safe_url }}" target="_blank" rel="noopener noreferrer">Open report ↗</a>{% endif %}
                                     <div class="url-text">{{ row["url"]|clean_url }}</div>
                                 </div>
                             </td>

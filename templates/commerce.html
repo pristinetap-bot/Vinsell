@@ -1,0 +1,444 @@
+{% macro csrf() -%}
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{%- endmacro %}
+{% macro badge(state) -%}
+<span class="status status-{{ state }}">{{ state|replace('_', ' ') }}</span>
+{%- endmacro %}
+{% macro date(value) -%}
+{% if value %}<time datetime="{{ value }}">{{ value|replace('T', ' ')|replace('+00:00', ' UTC') }}</time>{% else %}Not recorded{% endif %}
+{%- endmacro %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title }} | ClearVINReport</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='commerce.css') }}">
+</head>
+<body>
+{% set admin_view = admin_customers is defined or admin_customer is defined %}
+<main class="{{ 'workspace' if account_customer or admin_view else 'narrow' }}">
+    <nav class="topbar" aria-label="Page navigation">
+        {% if admin_customers is defined %}
+        <a href="{{ url_for('admin') }}">← Admin dashboard</a>
+        {% elif admin_customer is defined %}
+        <a href="{{ url_for('admin_customers') }}">← Customers &amp; orders</a>
+        {% elif used_history %}
+        <a href="{{ url_for('account') }}">← My Reports</a>
+        {% else %}
+        <a href="{{ url_for('home') }}">← ClearVINReport</a>
+        {% endif %}
+        {% if account_customer %}
+        <form method="post" action="{{ url_for('customer_logout') }}">
+            {{ csrf() }}
+            <button class="secondary" type="submit">Sign out</button>
+        </form>
+        {% elif admin_view %}
+        <span class="nav-label">ClearVINReport Admin</span>
+        {% endif %}
+    </nav>
+
+    {% if used_history %}
+    <header class="page-heading">
+        <div>
+            <h1>{{ title }}</h1>
+            <p>Find and reopen a report by VIN or the day you used a credit.</p>
+        </div>
+    </header>
+    {% elif account_customer %}
+    <header class="overview">
+        <div>
+            <h1>{{ title }}</h1>
+            <p>{{ account_customer.email }}</p>
+            <a class="button history-link" href="{{ url_for('customer_used_history') }}">View Used History →</a>
+        </div>
+        <div class="balances" aria-label="Report summary">
+            <div class="balance">
+                <strong>{{ credits }}</strong>
+                <span>Credits left</span>
+            </div>
+            <div class="balance">
+                <strong>{{ reports_used }}</strong>
+                <span>Reports used</span>
+            </div>
+        </div>
+    </header>
+    {% elif admin_customer is defined %}
+    <header class="page-heading">
+        <div>
+            <h1>{{ admin_customer.email }}</h1>
+            <p>Customer #{{ admin_customer.id }} · Joined {{ date(admin_customer.created_at) }}</p>
+        </div>
+        {{ badge(admin_customer.status) }}
+    </header>
+    {% else %}
+    <h1>{{ title }}</h1>
+    {% endif %}
+    {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+    {% for notice in get_flashed_messages() %}
+    <p class="notice" role="status">{{ notice }}</p>
+    {% endfor %}
+
+    {% if auth_mode %}
+    {% if auth_mode == 'register' %}
+    <p>Save your report credits and access purchased reports from any device.</p>
+    {% if member_pack %}
+    <p><strong>Member offer · {{ member_pack.quantity }} reports for {{ money(member_pack.price) }}</strong></p>
+    {% endif %}
+    {% endif %}
+    <form class="panel fields" method="post" action="{{ url_for('customer_auth', mode=auth_mode) }}">
+        {{ csrf() }}
+        <label for="email">Email address</label>
+        <input id="email" name="email" type="email" value="{{ email }}" maxlength="254" autocomplete="username" required>
+        <label for="password">Password{% if auth_mode == 'register' %} (at least 12 characters){% endif %}</label>
+        <input id="password" name="password" type="password" maxlength="128" autocomplete="{{ 'new-password' if auth_mode == 'register' else 'current-password' }}" {% if auth_mode == 'register' %}minlength="12"{% endif %} required>
+        {% if auth_mode == 'register' %}
+        <label for="confirm-password">Confirm password</label>
+        <input id="confirm-password" name="confirm_password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required>
+        {% endif %}
+        <button type="submit">{{ title }}</button>
+    </form>
+    {% if auth_mode == 'register' %}
+    <p>Already have an account? <a href="{{ url_for('customer_auth', mode='sign-in') }}">Sign in</a></p>
+    {% else %}
+    <p>New here? <a href="{{ url_for('customer_auth', mode='register') }}">Create an account</a></p>
+    {% endif %}
+    {% elif used_history %}
+    <section class="panel" aria-labelledby="history-heading">
+        <h2 id="history-heading">Used reports</h2>
+        <form class="search history-search" method="get" action="{{ url_for('customer_used_history') }}">
+            <div class="field">
+                <label for="report-search">VIN</label>
+                <input id="report-search" type="search" name="q" value="{{ report_search or '' }}" placeholder="Enter all or part of a VIN" maxlength="120">
+            </div>
+            <div class="field date-field">
+                <label for="history-from">From date</label>
+                <input id="history-from" type="date" name="from_date" value="{{ from_date or '' }}" aria-describedby="date-help">
+            </div>
+            <div class="field date-field">
+                <label for="history-to">To date</label>
+                <input id="history-to" type="date" name="to_date" value="{{ to_date or '' }}" aria-describedby="date-help">
+            </div>
+            <button type="submit">Search history</button>
+            {% if report_search or from_date or to_date %}<a class="button secondary" href="{{ url_for('customer_used_history') }}">Clear filters</a>{% endif %}
+        </form>
+        <p class="muted" id="date-help">Date filters use UTC. Times are shown in your local time when available.</p>
+        {% if date_error %}<p class="notice error" role="alert">{{ date_error }}</p>{% endif %}
+        <ul class="directory history-results">
+            {% for report in reports %}
+            <li class="row">
+                <div>
+                    <strong class="vin-text">{{ report.assigned_vin or 'VIN not recorded' }}</strong>
+                    <div class="muted">Used {{ date(report.assigned_at) }}</div>
+                </div>
+                <a class="button secondary" href="{{ url_for('open_customer_report', report_id=report.id) }}"{% if report.assigned_vin %} aria-label="Open report for VIN {{ report.assigned_vin }}"{% endif %}>Open report</a>
+            </li>
+            {% else %}
+            <li class="row">{{ 'No reports match these filters.' if report_search or from_date or to_date else 'Reports you redeem will appear here.' }}</li>
+            {% endfor %}
+        </ul>
+    </section>
+    {% elif account_customer %}
+    {% if pending %}
+    <section class="panel">
+        <h2>Checkout in progress</h2>
+        <p>{{ pending.quantity }} report credits</p>
+        {% if pending.expires_at > now %}
+        <a class="button" href="{{ pending.checkout_url }}">Resume Stripe checkout</a>
+        {% endif %}
+        <form class="actions" method="post" action="{{ url_for('sync_customer_checkout') }}">
+            {{ csrf() }}
+            <input type="hidden" name="order_id" value="{{ pending.id }}">
+            <button class="secondary" name="action" value="check">Check payment</button>
+            <button class="secondary" name="action" value="cancel">Cancel checkout</button>
+        </form>
+    </section>
+    {% endif %}
+    <div class="portal-grid">
+        <section class="panel">
+            <h2>Redeem a report</h2>
+            {% if credits %}
+            {% if not stock_available %}
+            <p class="notice">New reports are temporarily unavailable. Your credits are safe. You can still reopen a report in Used History.</p>
+            {% else %}
+            <p>Enter or scan a VIN to use one report credit.</p>
+            {% endif %}
+            <form class="fields" method="post" action="{{ url_for('redeem_report') }}" data-vin-scanner>
+                {{ csrf() }}
+                <label for="vin">Vehicle VIN</label>
+                <input id="vin" name="vin" minlength="17" maxlength="17" autocapitalize="characters" autocomplete="off" spellcheck="false" required>
+                <button type="submit">{{ 'Use 1 credit' if stock_available else 'Find an existing report' }}</button>
+            </form>
+            {% else %}
+            <p>Buy a pack to add report credits to your account.</p>
+            {% endif %}
+        </section>
+        {% if packs %}
+        <section class="panel">
+            <h2>Buy report credits</h2>
+            <p>Credits use available reports when you redeem them.</p>
+            {% for pack in packs %}
+            <article class="order">
+                <h3>{{ pack.title }}</h3>
+                <p><strong>{{ pack.quantity }} reports for {{ money(pack.price) }}</strong> · One-time payment</p>
+                {% if available < pack.quantity %}
+                <p>Temporarily unavailable. This pack needs {{ pack.quantity }} available reports.</p>
+                {% elif not payments_ready %}
+                <p>Checkout is temporarily unavailable.</p>
+                {% elif pending %}
+                <p>Finish or cancel your checkout to buy another pack.</p>
+                {% else %}
+                <form method="post" action="{{ url_for('buy_bundle') }}">
+                    {{ csrf() }}
+                    <input type="hidden" name="pack" value="{{ pack.key }}">
+                    <input type="hidden" name="revision" value="{{ pack.revision }}">
+                    <button type="submit">Get {{ pack.quantity }} reports · {{ money(pack.price) }}</button>
+                </form>
+                {% endif %}
+            </article>
+            {% endfor %}
+        </section>
+        {% endif %}
+    </div>
+    <section class="panel" id="account-security">
+        <h2>Account security</h2>
+        <details>
+            <summary>Change your password</summary>
+            <form class="fields" method="post" action="{{ url_for('customer_change_password') }}">
+                {{ csrf() }}
+                <label for="current-password">Current password</label>
+                <input id="current-password" type="password" name="current_password" maxlength="128" autocomplete="current-password" required>
+                <label for="new-password">New password (at least 12 characters)</label>
+                <input id="new-password" type="password" name="password" minlength="12" maxlength="128" autocomplete="new-password" required>
+                <label for="confirm-new-password">Confirm new password</label>
+                <input id="confirm-new-password" type="password" name="confirm_password" minlength="12" maxlength="128" autocomplete="new-password" required>
+                <button type="submit">Update password</button>
+            </form>
+        </details>
+    </section>
+    {% elif admin_customers is defined %}
+    <section class="panel">
+        <form class="search" method="get" action="{{ url_for('admin_customers') }}">
+            <div class="field">
+                <label for="customer-search">Find a customer or purchase</label>
+                <input id="customer-search" type="search" name="email" value="{{ search }}" placeholder="Email, VIN, report ID, link, or Stripe session">
+            </div>
+            <div class="field select-field">
+                <label for="customer-status">Account status</label>
+                <select name="status" id="customer-status">
+                    {% for state in ('all', 'active', 'suspended', 'archived') %}
+                    <option value="{{ state }}" {% if filter_status == state %}selected{% endif %}>{{ 'All accounts' if state == 'all' else state|capitalize }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <button type="submit">Search</button>
+        </form>
+        <ul class="directory">
+            {% for customer in admin_customers %}
+            <li class="customer-entry">
+                <div class="row">
+                    <div>
+                        <a href="{{ url_for('admin_customer', customer_id=customer.id) }}">{{ customer.email }}</a>
+                        <div class="muted">Customer #{{ customer.id }} · {{ customer.orders }} {{ 'order' if customer.orders == 1 else 'orders' }}</div>
+                    </div>
+                    {{ badge(customer.status) }}
+                </div>
+                <div class="customer-credit-summary">
+                    <dl class="directory-credits" aria-label="Credit balance">
+                        <div><dt>Purchased</dt><dd>{{ customer.credits_purchased }}</dd></div>
+                        <div><dt>Redeemed</dt><dd>{{ customer.credits_used }}</dd></div>
+                        <div><dt>Credits left</dt><dd>{{ customer.credits }}</dd></div>
+                    </dl>
+                    <a class="button secondary" href="{{ url_for('admin_customer', customer_id=customer.id, _anchor='redeemed-reports') }}">View redemption log →</a>
+                </div>
+            </li>
+            {% else %}
+            <li class="row">No customers found.</li>
+            {% endfor %}
+        </ul>
+    </section>
+    <nav class="actions" aria-label="Customer directory pages">
+        {% if page > 1 %}<a class="button secondary" href="{{ url_for('admin_customers', page=page-1, email=search, status=filter_status) }}">Previous</a>{% endif %}
+        {% if more %}<a class="button secondary" href="{{ url_for('admin_customers', page=page+1, email=search, status=filter_status) }}">Next</a>{% endif %}
+    </nav>
+    {% elif admin_customer is defined %}
+    <div class="metrics credit-audit-metrics" aria-label="Customer credit balance">
+        <div class="metric"><strong>{{ credits_purchased }}</strong><span>Credits purchased</span></div>
+        <div class="metric"><strong>{{ credits_used }}</strong><span>Credits redeemed</span></div>
+        <div class="metric metric-available"><strong>{{ credits }}</strong><span>Credits left</span></div>
+    </div>
+    <nav class="actions audit-navigation" aria-label="Customer detail sections">
+        <a class="button" href="#redeemed-reports">Credit redemption log</a>
+        <a class="button secondary" href="#orders">Bundle orders</a>
+    </nav>
+    <section class="panel" id="redeemed-reports">
+        <h2>Credit redemption log</h2>
+        <p>Each assignment uses one credit. Reopening a link uses no additional credit.</p>
+        <p class="muted">Portal opens record when ClearVINReport redirects a customer to the report provider. Older opens were never recorded, and the provider’s page load cannot be verified here.</p>
+        {% for report in reports %}
+        <article class="order redemption-entry" id="report-{{ report.id }}">
+            <h3 class="order-heading"><span class="vin-text">{{ report.assigned_vin or 'VIN not recorded' }}</span> {{ badge('hidden' if report.report_hidden_at else 'visible') }}</h3>
+            <dl class="order-data redemption-meta">
+                <div><dt>Report link ID</dt><dd>#{{ report.id }}</dd></div>
+                <div><dt>Assigned at</dt><dd>{{ date(report.assigned_at) }}</dd></div>
+                <div><dt>Credit deducted</dt><dd>1</dd></div>
+                <div>
+                    <dt>Portal opens</dt>
+                    <dd>
+                        {% if report.open_count %}
+                        {{ report.open_count }} {{ 'open' if report.open_count == 1 else 'opens' }}
+                        {% if report.last_opened_at %}<small>Last portal open {{ date(report.last_opened_at) }}</small>{% endif %}
+                        {% else %}
+                        No opens recorded
+                        {% endif %}
+                    </dd>
+                </div>
+            </dl>
+            <dl class="redemption-references">
+                {% if report.url %}<div><dt>Assigned report link</dt><dd class="report-url">{{ report.url }}</dd></div>{% endif %}
+                {% if report.bundle_order_id %}
+                <div><dt>Bundle order</dt><dd><a href="#order-{{ report.bundle_order_id }}">{{ report.order_title or report.bundle_order_id }}</a></dd></div>
+                {% endif %}
+                <div><dt>Stripe checkout session</dt><dd>{{ report.order_session or report.stripe_session_id or 'Not recorded' }}</dd></div>
+            </dl>
+            <form class="actions" method="post" action="{{ url_for('admin_manage_customer', customer_id=admin_customer.id) }}">
+                {{ csrf() }}
+                <input type="hidden" name="report_id" value="{{ report.id }}">
+                {% if report.url %}
+                <a class="button secondary" href="{{ url_for('admin_open_customer_report', customer_id=admin_customer.id, report_id=report.id) }}" target="_blank" rel="noopener noreferrer">Open report</a>
+                {% endif %}
+                <button class="secondary" name="action" value="{{ 'restore_report' if report.report_hidden_at else 'hide_report' }}" type="submit">
+                    {{ 'Restore report access' if report.report_hidden_at else 'Hide from customer' }}
+                </button>
+            </form>
+        </article>
+        {% else %}
+        <p>No credits redeemed yet.</p>
+        {% endfor %}
+    </section>
+    <section class="panel" id="manage-account">
+        <h2>Manage account</h2>
+        {% if orders|selectattr('status', 'equalto', 'pending')|list %}
+        <p>Check or cancel the pending Stripe checkout before suspending or archiving this account. <a href="#orders">Go to bundle orders</a></p>
+        {% endif %}
+        {% if admin_customer.status == 'active' %}
+        <form class="actions" method="post" action="{{ url_for('admin_manage_customer', customer_id=admin_customer.id) }}">
+            {{ csrf() }}
+            <button class="secondary" name="action" value="suspend" type="submit">Suspend access</button>
+        </form>
+        {% else %}
+        <form class="actions" method="post" action="{{ url_for('admin_manage_customer', customer_id=admin_customer.id) }}">
+            {{ csrf() }}
+            <button name="action" value="restore" type="submit">Restore access</button>
+        </form>
+        {% endif %}
+        <div class="manage-actions">
+            <details>
+                <summary>Reset password</summary>
+                <form class="fields" method="post" action="{{ url_for('admin_manage_customer', customer_id=admin_customer.id) }}">
+                    {{ csrf() }}
+                    <p>Set a new password of at least 12 characters.</p>
+                    <label for="reset-password">New password</label>
+                    <input id="reset-password" type="password" name="password" minlength="12" maxlength="128" autocomplete="new-password" required>
+                    <label for="reset-confirmation">Confirm new password</label>
+                    <input id="reset-confirmation" type="password" name="confirm_password" minlength="12" maxlength="128" autocomplete="new-password" required>
+                    <button name="action" value="reset_password" type="submit">Reset password</button>
+                </form>
+            </details>
+            {% if admin_customer.status != 'archived' %}
+            <details>
+                <summary>Archive account</summary>
+                <form class="fields" method="post" action="{{ url_for('admin_manage_customer', customer_id=admin_customer.id) }}">
+                    {{ csrf() }}
+                    <p>Archiving blocks customer access and retains purchase and report history.</p>
+                    <label for="archive-confirmation">Type {{ admin_customer.email }} to confirm</label>
+                    <input id="archive-confirmation" type="email" name="confirmation" autocomplete="off" required>
+                    <button class="danger" name="action" value="archive" type="submit">Archive account</button>
+                </form>
+            </details>
+            {% endif %}
+        </div>
+    </section>
+    <section class="panel" id="admin-activity">
+        <h2>Account activity</h2>
+        {% set labels = {
+            'suspend': 'Account suspended',
+            'restore': 'Account restored',
+            'archive': 'Account archived',
+            'reset_password': 'Password reset',
+            'hide_report': 'Report hidden from customer',
+            'restore_report': 'Report access restored',
+        } %}
+        {% for event in activity %}
+        <div class="row">
+            <span>
+                {{ labels.get(event.action, event.action|replace('_', ' ')|capitalize) }}
+                {% if event.report_id %} · <a href="#report-{{ event.report_id }}">Link #{{ event.report_id }}</a>{% endif %}
+            </span>
+            <span class="muted">{{ date(event.created_at) }}</span>
+        </div>
+        {% else %}
+        <p>No changes by an administrator yet.</p>
+        {% endfor %}
+    </section>
+    {% endif %}
+
+    {% if admin_customer is defined and orders is defined %}
+    <section class="panel" id="orders">
+        <h2>Bundle orders</h2>
+        {% for order in orders %}
+        <article class="order" id="order-{{ order.id }}">
+            <h3 class="order-heading">{{ order.title }} {{ badge(order.status) }}</h3>
+            <dl class="order-data">
+                <div><dt>Total</dt><dd>{{ money(order.amount_cents) }}</dd></div>
+                <div><dt>Credits</dt><dd>{{ order.quantity }}</dd></div>
+                {% set redemption = reports|selectattr('bundle_order_id', 'equalto', order.id)|first %}
+                <div><dt>Redeemed</dt><dd>{% if redemption is defined %}<a href="#report-{{ redemption.id }}" aria-label="View redeemed reports for {{ order.title }}">{{ order.used }}</a>{% else %}{{ order.used }}{% endif %}</dd></div>
+                {% if order.status == 'paid' %}<div><dt>Remaining</dt><dd>{{ order.quantity - order.used }}</dd></div>{% endif %}
+            </dl>
+            {% if order.paid_at %}<p>Paid {{ date(order.paid_at) }}</p>{% endif %}
+            {% if admin_customer is defined %}
+            <p>Created {{ date(order.created_at) }}</p>
+            <p>Order ID <code>{{ order.id }}</code></p>
+            <p>Stripe session <code>{{ order.stripe_session_id }}</code></p>
+            {% if order.status == 'pending' %}
+            <form class="actions" method="post" action="{{ url_for('admin_check_payment', customer_id=admin_customer.id) }}">
+                {{ csrf() }}
+                <input type="hidden" name="order_id" value="{{ order.id }}">
+                <button class="secondary" type="submit" name="action" value="check">Check Stripe payment</button>
+                <button class="secondary" type="submit" name="action" value="cancel">Cancel unpaid checkout</button>
+            </form>
+            {% endif %}
+            {% endif %}
+        </article>
+        {% else %}
+        <p>No bundle orders yet.</p>
+        {% endfor %}
+    </section>
+    {% endif %}
+    {% if not admin_view %}
+    <p class="support">Need help? <a href="mailto:clearvinreport.org@gmail.com">clearvinreport.org@gmail.com</a></p>
+    {% endif %}
+</main>
+{% if account_customer and not used_history and credits %}{% include 'vin_scanner.html' %}{% endif %}
+{% if used_history %}
+<script>
+    const formatReportTime = new Intl.DateTimeFormat(undefined, {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+        timeZoneName: "short"
+    });
+    for (const clock of document.querySelectorAll(".history-results time")) {
+        const assignmentTime = new Date(clock.dateTime);
+        if (!Number.isNaN(assignmentTime.getTime())) {
+            clock.title = clock.textContent;
+            clock.textContent = formatReportTime.format(assignmentTime);
+        }
+    }
+</script>
+{% endif %}
+</body>
+</html>

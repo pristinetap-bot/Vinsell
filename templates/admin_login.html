@@ -70,6 +70,7 @@
         <h1>Admin access</h1>
         <p>Enter your password to manage report links and inventory.</p>
         <form method="POST" action="/admin/login">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="password" name="password" placeholder="Admin password" required>
             <button type="submit">Open Dashboard</button>
         </form>

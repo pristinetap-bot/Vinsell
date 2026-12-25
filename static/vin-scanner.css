@@ -1,0 +1,85 @@
+.vin-scanner-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 9px;
+}
+
+.vin-scanner-actions .vin-scanner-button {
+    flex: 1 1 130px;
+}
+
+.vin-scanner-button {
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 1px solid #a9cdbc;
+    border-radius: 12px;
+    background: #fff;
+    color: #205744;
+    font: inherit;
+    font-size: .875rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.vin-scanner-actions .vin-scanner-camera {
+    background: #e8f6ed;
+    border-color: #a9cdbc;
+    color: #205744;
+}
+
+.vin-scanner-button[hidden],
+.vin-scanner-note:empty {
+    display: none;
+}
+
+.vin-scanner-note {
+    flex: 1 1 100%;
+    margin: 0;
+    color: #405d54;
+    font-size: .875rem;
+}
+
+.vin-scanner-dialog {
+    box-sizing: border-box;
+    width: min(520px, calc(100% - 24px));
+    max-height: calc(100% - 24px);
+    padding: 16px;
+    border: 0;
+    border-radius: 20px;
+    background: #fff;
+    color: #102033;
+    box-shadow: 0 16px 48px #05121f40;
+    text-align: left;
+}
+
+.vin-scanner-dialog::backdrop { background: #081524d9; }
+.vin-scanner-header { display: flex; align-items: start; gap: 12px; }
+.vin-scanner-header h2 { margin: 0; font-size: 1.15rem; }
+.vin-scanner-header p,
+.vin-scanner-status { margin: 6px 0 10px; color: #4d6175; font-size: .875rem; }
+.vin-scanner-status { margin: 10px 0 0; }
+.vin-scanner-close { margin-left: auto; }
+
+.vin-scanner-view {
+    position: relative;
+    overflow: hidden;
+    aspect-ratio: 4 / 3;
+    max-height: 50vh;
+    border-radius: 12px;
+    background: #0a1625;
+}
+
+.vin-scanner-view video {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.vin-scanner-guide {
+    position: absolute;
+    inset: 34% 8%;
+    border: 2px solid #76e3b7;
+    border-radius: 10px;
+    pointer-events: none;
+}

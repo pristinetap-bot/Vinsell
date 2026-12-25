@@ -215,6 +215,35 @@
             margin: 0;
         }
 
+        .account-link {
+            display: inline-block;
+            padding: 10px 8px;
+            color: var(--green-dark);
+            font-size: .9rem;
+            font-weight: 800;
+        }
+
+        .bundle-card {
+            margin-top: 16px;
+            padding: 14px;
+            border: 1px solid rgba(29, 155, 98, .26);
+            border-radius: 16px;
+            background: #eff8f3;
+            text-align: left;
+        }
+
+        .bundle-card h2 { margin: 0; font-size: 1.08rem; }
+        .bundle-card p { margin: 6px 0; color: var(--slate); font-size: .9rem; line-height: 1.45; }
+        .bundle-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 8px; }
+        .bundle-actions a { display: inline-flex; align-items: center; min-height: 44px; }
+        .bundle-actions .join-link {
+            padding: 9px 13px;
+            border-radius: 10px;
+            background: var(--green-dark);
+            color: white;
+            text-decoration: none;
+        }
+
         .btn {
             width: 100%;
             min-height: 56px;
@@ -458,7 +487,8 @@
             <div class="eyebrow">Secure Stripe checkout • Apple Pay supported</div>
 
             <form class="buy-form" action="/buy" method="POST" id="buy-form">
-                <section class="vin-panel">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <section class="vin-panel" data-vin-scanner>
                     <div class="panel-title">Step 1: Check your VIN</div>
                     <div class="panel-copy">Enter the 17-character VIN and we will detect the vehicle before checkout.</div>
                     <input
@@ -467,12 +497,14 @@
                         name="vin"
                         type="text"
                         inputmode="text"
+                        autocapitalize="characters"
                         autocomplete="off"
+                        spellcheck="false"
                         placeholder="Enter VIN (17 characters)"
                         maxlength="17"
                         required
                     >
-                    <div class="vin-status" id="vin-status"></div>
+                    <div class="vin-status" id="vin-status" role="status"></div>
                 </section>
 
                 <section class="offer">
@@ -481,12 +513,14 @@
                     <div class="flow-note">Apple Pay or card checkout available through Stripe</div>
                 </section>
 
+                {% if offer.cartrustai_enabled == "1" %}
                 <a class="analysis-card" href="https://www.cartrustai.com" target="_blank" rel="noopener noreferrer" aria-label="Preview the free AI report review on CarTrustAI">
                     <div class="analysis-kicker">Free AI report review</div>
                     <div class="analysis-title">Make your report easier to understand</div>
                     <p class="analysis-copy">After purchase, upload your report PDF to CarTrustAI for free AI-powered risk and buyer guidance.</p>
                     <span class="analysis-link">Preview the free AI review ↗</span>
                 </a>
+                {% endif %}
 
                 <button class="btn" id="buy-button" type="submit" disabled>Verify VIN to Continue</button>
             </form>
@@ -495,11 +529,37 @@
                 <div class="chip">VIN verified &nbsp;•&nbsp; Stripe secure &nbsp;•&nbsp; Apple Pay</div>
             </div>
 
+            {% if public_pack.enabled %}
+            <section class="bundle-card" aria-labelledby="bundle-heading">
+                <h2 id="bundle-heading">{{ public_pack.title }}</h2>
+                <p><strong>{{ public_pack.quantity }} reports for {{ money(public_pack.price) }}</strong> · One-time payment</p>
+                <p>Use your credits one VIN at a time from My Reports when reports are in stock.</p>
+                {% if payments_ready and available >= public_pack.quantity %}
+                    <a class="account-link" href="{{ url_for('account') if customer else url_for('customer_auth', mode='register') }}">Get the bundle →</a>
+                {% else %}
+                    <p>Currently unavailable.</p>
+                {% endif %}
+            </section>
+            {% endif %}
+            {% if member_pack.enabled and payments_ready and not customer %}
+            <section class="bundle-card" aria-labelledby="member-heading">
+                <h2 id="member-heading">Member offer · {{ member_pack.quantity }} reports for {{ money(member_pack.price) }}</h2>
+                <p>Save your credits and find your reports anytime in My Reports.</p>
+                <div class="bundle-actions">
+                    <a class="account-link join-link" href="{{ url_for('customer_auth', mode='register') }}">Create a free account</a>
+                    <a class="account-link" href="{{ url_for('customer_auth', mode='sign-in') }}">Sign in</a>
+                </div>
+            </section>
+            {% else %}
+            <a class="account-link" href="{{ url_for('account') }}">My Reports</a>
+            {% endif %}
             <div class="help">
                 Need help? <a href="mailto:clearvinreport.org@gmail.com">clearvinreport.org@gmail.com</a>
             </div>
         </main>
     </div>
+
+    {% include 'vin_scanner.html' %}
 
     <script>
         const vinInput = document.getElementById("vin-input");
@@ -508,6 +568,7 @@
         const buyForm = document.getElementById("buy-form");
         let verifiedVin = "";
         let decodeTimer = null;
+        let verificationRequest = null;
 
         function setStatus(type, message) {
             vinStatus.className = "vin-status show " + type;
@@ -535,11 +596,13 @@
                 return;
             }
 
-            if (vin.length < 17) {
-                resetVerification("VIN must be 17 characters.");
+            if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(vin)) {
+                resetVerification("Enter 17 VIN characters without I, O, or Q.");
                 return;
             }
 
+            const verification = new AbortController();
+            verificationRequest = verification;
             setStatus("loading", "Verifying VIN...");
 
             try {
@@ -547,9 +610,11 @@
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ vin }),
+                    signal: verification.signal,
                 });
 
                 const data = await response.json();
+                if (verificationRequest !== verification) return;
                 if (!response.ok || !data.ok) {
                     resetVerification(data.message || "VIN could not be verified.");
                     return;
@@ -560,7 +625,9 @@
                 buyButton.textContent = "Checkout and Get Report";
                 setStatus("success", "Vehicle detected: " + data.vehicle_label);
             } catch (error) {
-                resetVerification("Unable to verify VIN right now. Please try again.");
+                if (verificationRequest === verification) {
+                    resetVerification("Unable to verify VIN right now. Please try again.");
+                }
             }
         }
 
@@ -570,6 +637,8 @@
             verifiedVin = "";
             buyButton.disabled = true;
             buyButton.textContent = "Verify VIN to Continue";
+            verificationRequest?.abort();
+            verificationRequest = null;
 
             if (decodeTimer) {
                 clearTimeout(decodeTimer);

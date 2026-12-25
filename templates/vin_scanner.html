@@ -1,0 +1,22 @@
+<link rel="stylesheet" href="{{ url_for('static', filename='vin-scanner.css') }}">
+<template id="vin-scanner-actions">
+    <div class="vin-scanner-actions">
+        <button class="vin-scanner-button vin-scanner-camera" type="button">Scan VIN barcode</button>
+        <button class="vin-scanner-button vin-scanner-copy" type="button" hidden>Copy VIN</button>
+        <p class="vin-scanner-note" role="status"></p>
+    </div>
+</template>
+<dialog class="vin-scanner-dialog" aria-labelledby="vin-scanner-title">
+    <div class="vin-scanner-header">
+        <div>
+            <h2 id="vin-scanner-title">Scan VIN barcode</h2>
+            <p>Point the rear camera at the barcode on the driver-door label. Keep the full barcode inside the guide.</p>
+        </div>
+        <button class="vin-scanner-button vin-scanner-close" type="button">Close</button>
+    </div>
+    <div class="vin-scanner-view">
+        <div class="vin-scanner-guide" aria-hidden="true"></div>
+    </div>
+    <p class="vin-scanner-status" role="status"></p>
+</dialog>
+<script defer src="{{ url_for('static', filename='vin-scanner.js') }}"></script>

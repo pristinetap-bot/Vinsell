@@ -283,7 +283,43 @@
             z-index: 1;
         }
 
+        .storefront-header, .storefront-nav {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .storefront-nav a { color: var(--green-dark); font-weight: 700; padding: 8px 0; }
+        .storefront-grid { display: grid; grid-template-columns: 1fr 1.3fr; gap: 14px; margin-top: 16px; }
+        .storefront-form { padding: 16px; border: 1px solid var(--line); border-radius: 16px; }
+        .storefront-form label { display: block; margin: 12px 0 4px; font-size: .9rem; font-weight: 700; }
+        .storefront-form input:not([type="checkbox"]) {
+            width: 100%;
+            min-height: 44px;
+            padding: 8px 10px;
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            font: inherit;
+        }
+        .bundle-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .storefront-form .bundle-toggle { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+        .storefront-button {
+            min-height: 44px;
+            margin-top: 8px;
+            padding: 8px 12px;
+            border: 0;
+            border-radius: 10px;
+            background: var(--navy);
+            color: white;
+            font: inherit;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .status-reserved { background: var(--gold-bg); color: var(--gold); }
+
         @media (max-width: 900px) {
+            .storefront-grid,
             .grid,
             .stats {
                 grid-template-columns: 1fr;
@@ -304,6 +340,7 @@
                 <div class="subtext">Add links, see remaining stock, and keep the site from going sold out.</div>
             </div>
             <form class="logout-form" method="POST" action="/admin/logout">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button type="submit">Log Out</button>
             </form>
         </div>
@@ -311,6 +348,62 @@
         {% if message %}
         <div class="success">{{ message }}</div>
         {% endif %}
+        {% for notice in get_flashed_messages() %}
+        <div class="success" role="status">{{ notice }}</div>
+        {% endfor %}
+
+        <section class="panel" id="storefront" style="margin-bottom: 20px;">
+            <div class="storefront-header">
+                <div>
+                    <h2>Storefront controls</h2>
+                    <div class="subtext">Changes appear on the next homepage load.</div>
+                </div>
+                <div class="storefront-nav">
+                    <a href="{{ url_for('admin_customers') }}">Customers &amp; orders</a>
+                    <a href="{{ url_for('home') }}" target="_blank" rel="noopener">View homepage ↗</a>
+                </div>
+            </div>
+            {% if not payments_ready %}
+            <p class="hint">Set up the Stripe webhook before accepting pack payments.</p>
+            {% endif %}
+            <div class="storefront-grid">
+                <form class="storefront-form" method="post" action="{{ url_for('admin_cartrustai') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <h3>CarTrustAI advertisement</h3>
+                    <p class="subtext">Currently {{ 'visible' if offer.cartrustai_enabled == '1' else 'hidden' }} on the homepage.</p>
+                    <button class="storefront-button" name="enabled" value="{{ '0' if offer.cartrustai_enabled == '1' else '1' }}">
+                        {{ 'Hide advertisement' if offer.cartrustai_enabled == '1' else 'Show advertisement' }}
+                    </button>
+                </form>
+                {% for pack in packs %}
+                <form class="storefront-form" method="post" action="{{ url_for('admin_storefront') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="pack" value="{{ pack.key }}">
+                    <h3>{{ 'Member pack' if pack.key == 'member' else 'Holiday bundle' }}</h3>
+                    <label for="{{ pack.key }}-title">Offer name</label>
+                    <input id="{{ pack.key }}-title" name="title" value="{{ pack.title }}" maxlength="80" required>
+                    <div class="bundle-fields">
+                        <div>
+                            <label for="{{ pack.key }}-quantity">Report credits</label>
+                            <input id="{{ pack.key }}-quantity" type="number" name="quantity" min="2" max="100" value="{{ pack.quantity }}" required>
+                        </div>
+                        <div>
+                            <label for="{{ pack.key }}-price">Total price (USD)</label>
+                            <input id="{{ pack.key }}-price" type="number" name="price" min="0.50" max="9999.99" step="0.01" value="{{ money(pack.price)[1:] }}" required>
+                        </div>
+                    </div>
+                    <label class="bundle-toggle">
+                        <input type="checkbox" name="enabled" value="1" {% if pack.enabled %}checked{% endif %}>
+                        {{ 'Offer to signed-in customers' if pack.key == 'member' else 'Show holiday bundle on the homepage and in My Reports' }}
+                    </label>
+                    {% if available < pack.quantity %}
+                    <p class="hint">Checkout opens when {{ pack.quantity }} unreserved links are available.</p>
+                    {% endif %}
+                    <button class="storefront-button" type="submit">Save promotion</button>
+                </form>
+                {% endfor %}
+            </div>
+        </section>
 
         <div class="grid">
             <section class="panel">
@@ -330,22 +423,27 @@
                     </div>
                 </div>
 
-                {% if available <= low_stock_threshold %}
-                <div class="alert">
-                    Low stock warning: only {{ available }} link(s) left.
+                {% if available < low_stock_threshold %}
+                <div class="alert" role="status">
+                    Low stock: {{ available }} available. <a href="#add-links">Add report links</a>
                 </div>
                 {% endif %}
 
                 <div class="meta">
-                    Low stock threshold: <strong>{{ low_stock_threshold }}</strong><br>
-                    Add more links here any time inventory starts getting low.
+                    {% if reserved %}<strong>{{ reserved }}</strong> held for single-report checkouts.<br>{% endif %}
+                    <strong>{{ outstanding_credits }}</strong> unused customer credits across all accounts.<br>
+                    {% if outstanding_credits > available %}
+                    Add {{ outstanding_credits - available }} more links to cover the current credit balance.<br>
+                    {% endif %}
+                    Low-stock alert below <strong>{{ low_stock_threshold }}</strong> available links.
                 </div>
             </section>
 
-            <section class="panel">
+            <section class="panel" id="add-links">
                 <h2>Add new links</h2>
                 <div class="subtext">Paste one link per line and submit to add them in bulk.</div>
                 <form method="POST" action="/admin/add-links">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <textarea name="links" placeholder="https://example.com/report-a&#10;https://example.com/report-b"></textarea>
                     <button class="primary-btn" type="submit">Add Links</button>
                 </form>
@@ -357,7 +455,7 @@
 
         <section class="panel" style="margin-top: 20px;">
             <h2>Link assignment history</h2>
-            <div class="subtext">Used links appear first. Click a link to open the report, or search by link, VIN, ID, or payment session.</div>
+            <div class="subtext">Used links appear first. Search by report URL, VIN, link ID, customer email, or Stripe session.</div>
             <div class="audit-toolbar">
                 <input class="search-box" id="link-search" type="search" placeholder="Search complaint details…" aria-label="Search link history">
                 <div class="audit-count"><span id="visible-count">{{ links|length }}</span> of {{ links|length }} links</div>
@@ -377,11 +475,14 @@
                         {% for row in links %}
                         <tr class="audit-row">
                             <td>{{ row["id"] }}</td>
-                            <td class="url-cell"><a href="{{ row['url']|clean_url }}" target="_blank" rel="noopener noreferrer">{{ row["url"]|clean_url }}</a></td>
+                            <td class="url-cell">
+                                {% set safe_url = row['url']|safe_report_url %}
+                                {% if safe_url %}<a href="{{ safe_url }}" target="_blank" rel="noopener noreferrer">{{ safe_url }}</a>
+                                {% else %}{{ row['url']|clean_url }}{% endif %}
+                            </td>
                             <td>
-                                <span class="status-pill status-{{ row['status'] }}">
-                                    {{ row["status"] }}
-                                </span>
+                                <span class="status-pill status-{{ row['status'] }}">{{ row["status"] }}</span>
+                                {% if row['report_hidden_at'] %}<br>Hidden from portal{% endif %}
                             </td>
                             <td>
                                 {% if row["assigned_at"] %}
@@ -394,7 +495,11 @@
                             </td>
                             <td class="detail">
                                 {% if row["assigned_vin"] %}<strong>VIN:</strong> {{ row["assigned_vin"] }}<br>{% endif %}
-                                {% if row["stripe_session_id"] %}<strong>Payment:</strong> {{ row["stripe_session_id"] }}{% else %}—{% endif %}
+                                {% if row["customer_id"] %}
+                                <a href="{{ url_for('admin_customer', customer_id=row['customer_id']) }}">{{ row["customer_email"] }}</a><br>
+                                {{ row["order_title"] }}<br>
+                                {% endif %}
+                                {% if row["order_session"] or row["stripe_session_id"] %}<strong>Stripe:</strong> {{ row["order_session"] or row["stripe_session_id"] }}{% else %}—{% endif %}
                             </td>
                         </tr>
                         {% endfor %}
