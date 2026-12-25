@@ -1,4 +1,21 @@
 {% from 'holiday_offer.html' import holiday_offer %}
+{% macro homepage_pack_action(pack, anchor, customer, can_buy) %}
+<div class="promo-card-actions">
+    {% if customer and can_buy %}
+    <form action="{{ url_for('buy_bundle') }}" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="pack" value="{{ pack.key }}">
+        <input type="hidden" name="revision" value="{{ pack.revision }}">
+        <button type="submit" class="holiday-offer__action promo-card-primary">Buy now</button>
+    </form>
+    {% elif customer %}
+    <a class="holiday-offer__action promo-card-primary" href="{{ url_for('account', _anchor=anchor) }}">My Reports</a>
+    {% else %}
+    <a class="holiday-offer__action promo-card-primary" href="{{ url_for('customer_auth', mode='sign-in', pack=pack.key) }}">{{ 'Buy now' if can_buy else 'Sign in' }}</a>
+    <a class="storefront-ad__action promo-card-secondary" href="{{ url_for('customer_auth', mode='register', pack=pack.key) }}">Create a free account</a>
+    {% endif %}
+</div>
+{% endmacro %}
 {% from 'storefront_ad.html' import storefront_ad %}
 <!DOCTYPE html>
 <html lang="en">
@@ -247,9 +264,6 @@
             outline-offset: 3px;
         }
 
-        .bundle-actions { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; }
-        .bundle-actions .storefront-ad__action { display: inline-flex; align-items: center; min-height: 44px; }
-
         .btn {
             width: 100%;
             min-height: 56px;
@@ -454,44 +468,35 @@
                     <div class="flow-note">Apple Pay or card checkout available through Stripe</div>
                 </section>
 
-                {{ storefront_ad(advertisement, sign_in_url=url_for('customer_auth', mode='sign-in') if not customer else none) }}
+                {{ storefront_ad(advertisement) }}
 
                 <button class="btn" id="buy-button" type="submit" disabled>Verify VIN to Continue</button>
             </form>
 
             <nav class="account-nav" aria-label="Account">
                 <a class="account-link" href="{{ url_for('account') if customer else url_for('customer_auth', mode='sign-in') }}">
-                    {{ 'My Reports' if customer else 'Sign in' }}
+                    Sign in
                 </a>
             </nav>
 
             {% if public_pack.enabled %}
-            {% call holiday_offer(public_pack, money(public_pack.price)) %}
+            {% call holiday_offer(public_pack, money(public_pack.price), clickable=True) %}
                 {% if not payments_ready %}
                     <p class="holiday-offer__status">Bundle checkout is temporarily unavailable.</p>
                 {% elif available < public_pack.quantity %}
                     <p class="holiday-offer__status">This bundle is currently out of stock.</p>
-                {% else %}
-                    <a class="holiday-offer__action" href="{{ url_for('account', _anchor='buy-credits') if customer else url_for('customer_auth', mode='register') }}">Get the bundle →</a>
                 {% endif %}
+                {{ homepage_pack_action(public_pack, 'buy-credits', customer, payments_ready and available >= public_pack.quantity) }}
             {% endcall %}
             {% endif %}
             {% if member_pack.enabled %}
-            {% call holiday_offer(member_pack, money(member_pack.price)) %}
+            {% call holiday_offer(member_pack, money(member_pack.price), clickable=True) %}
                 {% if not payments_ready %}
                 <p class="holiday-offer__status">Member pack checkout is temporarily unavailable.</p>
                 {% elif available < member_pack.quantity %}
                 <p class="holiday-offer__status">This member pack is currently out of stock.</p>
-                {% else %}
-                <div class="bundle-actions">
-                    {% if customer %}
-                    <a class="holiday-offer__action" href="{{ url_for('account', _anchor='member-pack') }}">View member pack →</a>
-                    {% else %}
-                    <a class="holiday-offer__action" href="{{ url_for('customer_auth', mode='register') }}">Create a free account</a>
-                    <a class="storefront-ad__action" href="{{ url_for('customer_auth', mode='sign-in') }}">Sign in</a>
-                    {% endif %}
-                </div>
                 {% endif %}
+                {{ homepage_pack_action(member_pack, 'member-pack', customer, payments_ready and available >= member_pack.quantity) }}
             {% endcall %}
             {% endif %}
             <div class="trust">

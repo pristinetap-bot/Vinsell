@@ -19,13 +19,13 @@
 </script>
 {% endmacro %}
 
-{% macro holiday_offer(pack, price, heading='h2', anchor='', preview=False) %}
+{% macro holiday_offer(pack, price, heading='h2', anchor='', preview=False, clickable=False) %}
 {% set theme = pack.theme|default('winter') %}
 {% set palette = pack.palette|default('auto') %}
 {% set effect = pack.effect|default('snow' if theme in ['winter', 'christmas'] else 'none') %}
 {% set is_member = pack.key == 'member' %}
 {% set heading_id = ('member-preview-heading' if preview else 'member-heading') if is_member else ('holiday-preview-heading' if preview else 'holiday-offer-heading') %}
-<section class="holiday-offer{% if is_member %} member-offer{% endif %} storefront-theme--{{ theme }}{% if palette != 'auto' %} storefront-palette--{{ palette }}{% endif %}"
+<section class="holiday-offer{% if is_member %} member-offer{% endif %}{% if clickable %} promo-card-clickable{% endif %} storefront-theme--{{ theme }}{% if palette != 'auto' %} storefront-palette--{{ palette }}{% endif %}"
          aria-labelledby="{{ heading_id }}"{% if anchor %} id="{{ anchor }}"{% endif %}{% if preview %} data-promotion-preview{% endif %}>
     {{ promotion_effect(effect, preview=preview) }}
     <div class="holiday-offer__body">

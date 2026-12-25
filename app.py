@@ -515,8 +515,11 @@ def stripe_webhook():
 
 @app.route('/account/<any("sign-in",register):mode>', methods=["GET", "POST"])
 def customer_auth(mode):
+    pack = request.args.get("pack")
+    pack_anchor = {"bundle": "buy-credits", "member": "member-pack"}.get(pack)
+    account_url = url_for("account", _anchor=pack_anchor)
     if current_customer():
-        return redirect(url_for("account"))
+        return redirect(account_url)
     registering = mode == "register"
     email = request.form.get("email", "").strip().lower()
     title = "Create your account" if registering else "Sign in"
@@ -557,11 +560,12 @@ def customer_auth(mode):
             sign_in_customer(customer)
             with database(write=True) as conn:
                 conn.execute("DELETE FROM login_attempts WHERE email=?", (email,))
-            return redirect(url_for("account"))
+            return redirect(account_url)
     with database() as conn:
         packs = store.report_packs(store.offer_settings(conn))
     return render_template(
-        "commerce.html", title=title, auth_mode=mode, email=email, error=error,
+        "commerce.html", title=title, auth_mode=mode, auth_pack=pack if pack_anchor else None,
+        email=email, error=error,
         member_pack=packs["member"] if stripe_checkout_configured() and packs["member"]["enabled"] else None,
     )
 

@@ -573,30 +573,42 @@
 .storefront-ad:hover { box-shadow: 0 6px 20px #102f3425; }
 .storefront-ad:focus-visible { outline: 3px solid #257b68; outline-offset: 3px; }
 
-.storefront-ad a.storefront-ad__body {
-    display: block;
-    color: inherit;
-    text-decoration: none;
-}
-
-.storefront-ad__signin {
-    position: relative;
-    display: inline-flex;
-    min-height: 44px;
+.promo-card-actions {
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    margin-top: 8px;
-    padding: 6px 12px;
-    border: 1px solid var(--sale-border);
-    border-radius: 9px;
-    color: var(--sale-accent);
-    background: var(--sale-inset);
-    font-size: .875rem;
-    font-weight: 800;
-    text-decoration: none;
+    gap: 8px 12px;
+    margin-top: 12px;
 }
 
-.storefront-ad__signin:hover { text-decoration: underline; }
-.storefront-ad a:focus-visible { outline: 2px solid var(--sale-accent); outline-offset: 3px; }
+.promo-card-actions form { margin: 0; }
+.promo-card-actions .promo-card-primary { margin: 0; }
+.promo-card-actions .promo-card-secondary {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin: 0;
+}
+
+.promo-card-clickable {
+    cursor: pointer;
+}
+
+.promo-card-primary::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+}
+
+.promo-card-clickable .holiday-offer__body { position: static; }
+
+.promo-card-primary:focus-visible::after {
+    outline: 3px solid var(--sale-accent);
+    outline-offset: -5px;
+    border-radius: 16px;
+}
 
 .storefront-ad__label,
 .storefront-ad__title,
@@ -630,6 +642,9 @@
     text-underline-offset: 3px;
 }
 
+.storefront-ad__action.promo-card-secondary { margin: 0; }
+
 @media (max-width: 480px) {
     .holiday-offer__action { width: 100%; }
+    .promo-card-actions form { width: 100%; }
 }

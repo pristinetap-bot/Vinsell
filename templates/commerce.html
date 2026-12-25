@@ -93,7 +93,7 @@
     <p><strong>Member offer · {{ member_pack.quantity }} reports for {{ money(member_pack.price) }}</strong></p>
     {% endif %}
     {% endif %}
-    <form class="panel fields" method="post" action="{{ url_for('customer_auth', mode=auth_mode) }}">
+    <form class="panel fields" method="post" action="{{ url_for('customer_auth', mode=auth_mode, pack=auth_pack) }}">
         {{ csrf() }}
         <label for="email">Email address</label>
         <input id="email" name="email" type="email" value="{{ email }}" maxlength="254" autocomplete="username" required>
@@ -106,9 +106,9 @@
         <button type="submit">{{ title }}</button>
     </form>
     {% if auth_mode == 'register' %}
-    <p>Already have an account? <a href="{{ url_for('customer_auth', mode='sign-in') }}">Sign in</a></p>
+    <p>Already have an account? <a href="{{ url_for('customer_auth', mode='sign-in', pack=auth_pack) }}">Sign in</a></p>
     {% else %}
-    <p>New here? <a href="{{ url_for('customer_auth', mode='register') }}">Create an account</a></p>
+    <p>New here? <a href="{{ url_for('customer_auth', mode='register', pack=auth_pack) }}">Create an account</a></p>
     {% endif %}
     {% elif used_history %}
     <section class="panel" aria-labelledby="history-heading">
