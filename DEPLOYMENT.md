@@ -117,8 +117,8 @@ available. The service needs these settings.
 | `BASE_URL` | `https://clearvinreport.org` |
 | `FLASK_SECRET_KEY` | A stable, high-entropy secret |
 | `ADMIN_PASSWORD` | A strong, unique admin password |
-| `STRIPE_SECRET_KEY` | Live API key for the intended Stripe account |
-| `STRIPE_WEBHOOK_SECRET` | Signing secret of the matching live webhook destination |
+| `STRIPE_SECRET_KEY` | Live API key for the intended Stripe account. Keep the existing key that powers single-report checkout. `STRIPE_KEY` is also supported. |
+| `STRIPE_WEBHOOK_SECRET` | Optional and recommended. Signing secret of the matching live webhook destination. |
 | `LOW_STOCK_THRESHOLD` | Optional. Defaults to `5` available report links |
 
 If the systemd unit needs a new `EnvironmentFile=` or an updated path, use
@@ -126,7 +126,14 @@ If the systemd unit needs a new `EnvironmentFile=` or an updated path, use
 systemd after changing the unit. Keep secrets in a protected file or your
 existing secret store. A changed Flask secret signs everyone out once.
 
-Create an HTTPS Stripe webhook destination pointing to
+The same Stripe API key powers the $5 checkout and both packs. A pack starts
+checkout when its switch is on, its schedule allows it, and enough links
+are available. ClearVINReport checks the Stripe Checkout Session before
+adding credits. On return from Stripe, a paid pack credits the customer's
+account. If the customer closes checkout or does not land on the return
+page, they can sign in and recover the purchase from **My Reports**.
+
+For fulfillment when the customer leaves checkout, configure an HTTPS Stripe webhook destination pointing to
 `https://clearvinreport.org/stripe/webhook`. Use account events and snapshot
 payloads for these Checkout events.
 
@@ -139,11 +146,13 @@ Use the signing secret for this specific destination in
 Stripe test mode on staging. Stripe requires HTTPS for a registered live
 endpoint. [Stripe webhook setup](https://docs.stripe.com/webhooks)
 
-An enabled member pack becomes purchasable when the live Stripe key and
-webhook secret are present. To release the portal first, start without a
-webhook secret and disable the member pack in **Storefront controls**.
-Configure the live webhook after staging verification, then activate the
-offers you want to sell.
+With the webhook configured, a single-report checkout also holds a link
+until payment or expiration. The existing return from Stripe can fulfill
+a single-report purchase when the webhook is unavailable. Keep any
+working live webhook configuration in place when deploying. To release
+the portal before selling packs, switch off both offers under
+**Storefront controls**. Activate the offers after verifying Stripe in
+staging.
 
 ```sh
 sudo systemctl daemon-reload
@@ -172,9 +181,13 @@ database before enabling live bundle sales.
    **Admin → Storefront controls**. Verify $39.99 for 10 reports and $12.99 for
    the three-report member pack.
 2. Register a customer, start a 10-pack checkout, and finish the test payment.
-   Verify the event succeeded in Stripe’s webhook delivery log and that
-   **My Reports** shows 10 credits and zero reports used. The 13 links
-   should remain available throughout checkout and payment.
+   Verify that **My Reports** shows 10 credits and zero reports used. Repeat
+   with a separate test order where the customer closes the checkout return
+   page, signs in, and recovers the purchase in **My Reports**. Credits
+   should be added only once. If a staging webhook is configured, confirm
+   successful delivery in Stripe's webhook log and verify that credits
+   appear even before the customer returns. The 13 links should remain
+   available throughout pack checkout and payment.
 3. Redeem a VIN. The credit balance and shared stock should each drop by one.
    Open **Used History**, find the report by VIN and date, verify the time
    shown is when the link was assigned, then reopen it. Reopening should
@@ -239,9 +252,9 @@ credits.
   credits. The redemption log shows the VIN, assigned URL, redemption time, and
   associated Stripe order. Portal opens count redirects issued by the app,
   starting with this release. They cannot confirm the external provider loaded
-  the report. Check the Stripe payment on a pending bundle to reconcile a
-  delayed webhook. Resolve or cancel pending checkouts before suspending or
-  archiving the customer.
+  the report. Use **Check Stripe payment** on a pending order to recover a
+  completed purchase. Resolve or cancel pending checkouts before suspending
+  or archiving the customer.
 - Reset passwords only after confirming the customer’s identity. Set a new
   password through the admin portal and share it through a verified channel.
 - Suspend a customer to block access temporarily. Archiving removes sign-in
@@ -262,7 +275,7 @@ credits.
 ## 7. Roll back code while keeping payment records
 
 If a payment or account problem appears, disable the affected offer in
-**Storefront controls** where possible. Keep the webhook and order records
+**Storefront controls** where possible. Keep any configured webhook and order records
 available for pending checkouts and paid balances. Fix forward whenever a
 release already has live bundle activity. An older version without the
 account portal cannot fulfill or display those purchases.

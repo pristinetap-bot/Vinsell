@@ -499,9 +499,10 @@
             {% if not payments_ready %}
             <p class="checkout-status">
                 <strong>Pack checkout needs setup.</strong>
-                {% if not stripe_api_configured %}The Stripe API key is missing.{% endif %}
-                {% if not stripe_webhook_configured %}The Stripe webhook signing secret is missing.{% endif %}
+                {% if not stripe_api_configured %}The Stripe API key is missing from the service environment.{% endif %}
             </p>
+            {% elif not stripe_webhook_configured %}
+            <p class="subtext">Stripe verifies pack payments when customers return from checkout. Customers can recover a completed purchase from My Reports. Set up the optional webhook to add credits even when customers close checkout.</p>
             {% endif %}
             <div class="storefront-grid">
                 <article class="storefront-editor storefront-editor--ad">
@@ -570,11 +571,13 @@
                         {% endif %}
                     </p>
                     <p class="checkout-status">
-                        <strong>Checkout</strong>
-                        {% if not payments_ready %}Waiting for Stripe setup.
+                        {% if not payments_ready %}
+                        <strong>Checkout needs setup.</strong> Add the Stripe API key.
+                        {% elif available < pack.quantity %}
+                        <strong>Checkout is out of stock.</strong> This pack needs {{ pack.quantity }} available links. You have {{ available }}.
+                        {% else %}
+                        <strong>Checkout ready.</strong> Stripe key loaded and {{ available }} links available.
                         {% endif %}
-                        {% if available < pack.quantity %}Needs {{ pack.quantity }} available links. You have {{ available }}.
-                        {% elif payments_ready %}Stripe and stock are ready for this pack.{% endif %}
                     </p>
                     <form class="storefront-form" method="post" action="{{ url_for('admin_storefront') }}">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

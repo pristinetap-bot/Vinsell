@@ -290,8 +290,12 @@ def new_password_error(password, confirmation):
     return None
 
 
-def bundle_payments_ready():
-    return bool(stripe.api_key and os.getenv("STRIPE_WEBHOOK_SECRET"))
+def stripe_checkout_configured():
+    return bool(stripe.api_key)
+
+
+def stripe_webhook_configured():
+    return bool(os.getenv("STRIPE_WEBHOOK_SECRET"))
 
 
 def visible_advertisement(offer):
@@ -372,7 +376,7 @@ def home():
         public_pack=packs["bundle"],
         member_pack=packs["member"],
         available=available,
-        payments_ready=bundle_payments_ready(),
+        payments_ready=stripe_checkout_configured(),
         customer=current_customer(),
     )
 
@@ -405,7 +409,7 @@ def buy():
         "vehicle": vin_result["vehicle_label"],
     }
     checkout_options = {}
-    if bundle_payments_ready():
+    if stripe_webhook_configured():
         metadata["reserved_checkout"] = "1"
         checkout_options["expires_at"] = int(time.time()) + 31 * 60
     try:
@@ -453,7 +457,8 @@ def success():
 
     metadata = stripe_session.get("metadata") or {}
     if metadata.get("type") == "vin_bundle":
-        if not sync_bundle_checkout(stripe_session):
+        status = sync_bundle_checkout(stripe_session)
+        if not status:
             return commerce_error("This checkout could not be matched to an order.", 404)
         return redirect(url_for("account"))
 
@@ -557,7 +562,7 @@ def customer_auth(mode):
         packs = store.report_packs(store.offer_settings(conn))
     return render_template(
         "commerce.html", title=title, auth_mode=mode, email=email, error=error,
-        member_pack=packs["member"] if bundle_payments_ready() and packs["member"]["enabled"] else None,
+        member_pack=packs["member"] if stripe_checkout_configured() and packs["member"]["enabled"] else None,
     )
 
 
@@ -617,7 +622,7 @@ def account():
         "commerce.html", title="My Reports", account_customer=customer, credits=credits,
         reports_used=reports_used, pending=pending, stock_available=available > 0,
         packs=[pack for pack in packs.values() if pack["enabled"]],
-        available=available, payments_ready=bundle_payments_ready(),
+        available=available, payments_ready=stripe_checkout_configured(),
         advertisement=visible_advertisement(offer),
         now=int(time.time()),
     )
@@ -671,7 +676,7 @@ def buy_bundle():
     customer = current_customer()
     if not customer:
         return redirect(url_for("customer_auth", mode="sign-in"))
-    if not bundle_payments_ready():
+    if not stripe_checkout_configured():
         return commerce_error("Bundle checkout is unavailable right now.", 503)
     if store.pending_order(customer["id"]):
         flash("You already have a checkout in progress.")
@@ -735,8 +740,14 @@ def sync_customer_checkout():
                     stripe.checkout.Session.retrieve(checkout["id"])
                 )
             status = sync_bundle_checkout(checkout)
-            if status == "pending":
+            if status == "paid":
+                flash("Payment confirmed. Your report credits are available in My Reports.")
+            elif status == "expired":
+                flash("This checkout is closed. You can start a new order.")
+            elif status == "pending":
                 flash("Stripe has not confirmed a payment or cancellation yet.")
+            else:
+                flash("This checkout could not be matched to your order. Please contact support.")
         except stripe_errors.StripeError:
             flash("Couldn’t reach Stripe. Please try again.")
     return redirect(url_for("account"))
@@ -834,15 +845,15 @@ def admin():
     ad_preview = store.ad_settings(offer)
     return render_template(
         "admin.html", message=message, offer=offer, packs=store.report_packs(offer).values(),
-        themes=store.PROMOTION_THEMES, payments_ready=bundle_payments_ready(),
+        themes=store.PROMOTION_THEMES, payments_ready=stripe_checkout_configured(),
         animations=store.PROMOTION_ANIMATIONS, palettes=store.PROMOTION_PALETTES,
         theme_effects=store.THEME_EFFECTS,
         holiday_schedule=store.holiday_schedule(),
         ad_preview=ad_preview, ad_cartrustai=store.CARTRUSTAI_AD,
         ad_saved_theme=ad_preview["theme"], ad_saved_palette=ad_preview["palette"],
         ad_saved_animation=ad_preview["animation"],
-        stripe_api_configured=bool(stripe.api_key),
-        stripe_webhook_configured=bool(os.getenv("STRIPE_WEBHOOK_SECRET")), **dashboard
+        stripe_api_configured=stripe_checkout_configured(),
+        stripe_webhook_configured=stripe_webhook_configured(), **dashboard
     )
 
 
@@ -898,7 +909,7 @@ def admin_storefront():
         values.update({f"{key}_theme": theme, f"{key}_animation": animation,
                        f"{key}_palette": palette, f"{key}_description": description})
         store.save_settings(conn, values)
-    flash("Offer saved." if bundle_payments_ready() else "Offer saved. Checkout opens after Stripe is configured.")
+    flash("Offer saved." if stripe_checkout_configured() else "Offer saved. Checkout opens after Stripe is configured.")
     return redirect(url_for("admin", _anchor="storefront"))
 
 

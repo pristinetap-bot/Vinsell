@@ -217,12 +217,32 @@
             margin: 0;
         }
 
+        .account-nav {
+            display: flex;
+            justify-content: flex-end;
+            margin-bottom: 10px;
+        }
+
         .account-link {
-            display: inline-block;
-            padding: 10px 8px;
-            color: var(--green-dark);
+            display: inline-flex;
+            align-items: center;
+            min-height: 44px;
+            padding: 8px 13px;
+            border-radius: 10px;
+            background: var(--navy);
+            color: #fff;
             font-size: .9rem;
             font-weight: 800;
+            text-decoration: none;
+        }
+
+        .account-link:hover {
+            background: var(--green-dark);
+        }
+
+        .account-link:focus-visible {
+            outline: 2px solid var(--green-dark);
+            outline-offset: 3px;
         }
 
         .bundle-actions { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; }
@@ -397,6 +417,11 @@
 <body>
     <div class="wrap">
         <main class="card">
+            <nav class="account-nav" aria-label="Account">
+                <a class="account-link" href="{{ url_for('account') if customer else url_for('customer_auth', mode='sign-in') }}">
+                    {{ 'My Reports' if customer else 'Sign in / My Reports' }}
+                </a>
+            </nav>
             <div class="logo">
                 <img src="/static/logo.png" alt="ClearVINReport logo">
             </div>
@@ -465,9 +490,6 @@
                 </div>
                 {% endif %}
             {% endcall %}
-            {% endif %}
-            {% if not member_pack.enabled or customer or not payments_ready or available < member_pack.quantity %}
-            <a class="account-link" href="{{ url_for('account') }}">My Reports</a>
             {% endif %}
             <div class="trust">
                 <div class="chip">VIN verified &nbsp;•&nbsp; Stripe secure &nbsp;•&nbsp; Apple Pay</div>

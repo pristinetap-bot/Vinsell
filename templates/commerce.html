@@ -165,6 +165,7 @@
     <section class="panel">
         <h2>Checkout in progress</h2>
         <p>{{ pending.quantity }} report credits</p>
+        <p>Already paid? Select <strong>Check payment</strong> to verify your purchase with Stripe and add your credits.</p>
         {% if pending.expires_at > now %}
         <a class="button" href="{{ pending.checkout_url }}">Resume Stripe checkout</a>
         {% endif %}
