@@ -1,0 +1,45 @@
+{% macro promotion_effect(effect, preview=False) %}
+{% if preview or effect != 'none' %}
+    <span class="promo-effect promo-effect--{{ effect }}" aria-hidden="true"{% if preview %} data-preview-effect{% endif %}></span>
+{% endif %}
+{% endmacro %}
+
+{% macro start_effect() %}
+<script>
+    (() => {
+        const card = document.currentScript.previousElementSibling;
+        if (!("IntersectionObserver" in window)) return;
+        const observer = new IntersectionObserver(([entry]) => {
+            if (!entry.isIntersecting) return;
+            card.classList.add("holiday-offer--visible");
+            observer.disconnect();
+        }, { threshold: 0.2 });
+        observer.observe(card);
+    })();
+</script>
+{% endmacro %}
+
+{% macro holiday_offer(pack, price, heading='h2', anchor='', preview=False) %}
+{% set theme = pack.theme|default('winter') %}
+{% set palette = pack.palette|default('auto') %}
+{% set effect = pack.effect|default('snow' if theme in ['winter', 'christmas'] else 'none') %}
+{% set is_member = pack.key == 'member' %}
+{% set heading_id = ('member-preview-heading' if preview else 'member-heading') if is_member else ('holiday-preview-heading' if preview else 'holiday-offer-heading') %}
+<section class="holiday-offer{% if is_member %} member-offer{% endif %} storefront-theme--{{ theme }}{% if palette != 'auto' %} storefront-palette--{{ palette }}{% endif %}"
+         aria-labelledby="{{ heading_id }}"{% if anchor %} id="{{ anchor }}"{% endif %}{% if preview %} data-promotion-preview{% endif %}>
+    {{ promotion_effect(effect, preview=preview) }}
+    <div class="holiday-offer__body">
+        <span class="holiday-offer__badge"{% if preview %} data-preview-badge{% endif %}>
+            {{ ('Member offer' if is_member else 'Report bundle') if theme == 'classic' else pack.theme_label|default('Holiday sale') }}
+        </span>
+        <{{ heading }} id="{{ heading_id }}"{% if preview %} data-preview-title{% endif %}>{{ pack.title }}</{{ heading }}>
+        <p class="holiday-offer__price"><strong{% if preview %} data-preview-price{% endif %}>{{ pack.quantity }} reports for {{ price }}</strong></p>
+        {% if preview or pack.description %}
+        <p class="holiday-offer__description"{% if preview %} data-preview-description{% endif %}{% if not pack.description %} hidden{% endif %}>{{ pack.description }}</p>
+        {% endif %}
+        <p class="holiday-offer__terms">One-time payment · Use one credit per VIN when reports are in stock.</p>
+        {{ caller() }}
+    </div>
+</section>
+{% if not preview and effect != 'none' %}{{ start_effect() }}{% endif %}
+{% endmacro %}

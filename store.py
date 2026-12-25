@@ -1,27 +1,118 @@
 """SQLite storage for storefront settings, accounts, and report bundles."""
 
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import os
 from pathlib import Path
 import secrets
 import sqlite3
 import time
+from zoneinfo import ZoneInfo
+
+from holiday_calendar import promotion_schedule
 
 
 DATABASE_PATH = Path(os.getenv("DATABASE_PATH", Path(__file__).resolve().parent / "links.db"))
+PROMOTION_TIMEZONE = ZoneInfo("America/New_York")
+PROMOTION_MODES = {"manual", "automatic"}
+REPORT_ACCESS_DAYS = 14
+REPORT_WARNING_DAYS = 10
+PROMOTION_THEMES = {
+    "classic": "Classic",
+    "winter": "Winter Snow",
+    "new-year": "New Year's Day",
+    "mlk": "Martin Luther King Jr. Day",
+    "presidents-day": "Presidents Day",
+    "memorial-day": "Memorial Day",
+    "juneteenth": "Juneteenth",
+    "independence-day": "Independence Day",
+    "labor-day": "Labor Day",
+    "columbus-day": "Columbus Day / Indigenous Peoples' Day",
+    "veterans-day": "Veterans Day",
+    "thanksgiving": "Thanksgiving",
+    "christmas": "Christmas",
+    "valentines": "Valentine's Day",
+    "st-patricks": "St. Patrick's Day",
+    "easter": "Easter",
+    "halloween": "Halloween",
+    "black-friday": "Black Friday",
+    "cyber-monday": "Cyber Monday",
+}
+PROMOTION_ANIMATIONS = {
+    "auto": "Match the holiday theme",
+    "none": "No animation",
+    "snow": "Snowfall",
+    "shimmer": "Gold sweep",
+    "confetti": "Confetti",
+    "fireworks": "Fireworks",
+    "hearts": "Floating hearts",
+    "leaves": "Drifting autumn leaves",
+    "sparkles": "Sparkles",
+    "glow": "Soft glow",
+}
+PROMOTION_PALETTES = {
+    "auto": "Match the holiday theme",
+    "ice": "Ice blue",
+    "gold": "Black and gold",
+    "evergreen": "Evergreen",
+    "rose": "Rose",
+    "violet": "Violet",
+    "patriot": "Red, white, and blue",
+    "amber": "Autumn amber",
+}
+THEME_EFFECTS = dict.fromkeys(PROMOTION_THEMES, "glow")
+THEME_EFFECTS.update({
+    "classic": "none",
+    "winter": "snow",
+    "christmas": "snow",
+    "new-year": "confetti",
+    "independence-day": "fireworks",
+    "black-friday": "shimmer",
+    "cyber-monday": "sparkles",
+    "valentines": "hearts",
+    "st-patricks": "sparkles",
+    "easter": "confetti",
+    "halloween": "sparkles",
+    "thanksgiving": "leaves",
+    "columbus-day": "leaves",
+    "labor-day": "confetti",
+})
+CARTRUSTAI_AD = {
+    "label": "Free AI report review",
+    "title": "Make your report easier to understand",
+    "text": "After purchase, upload your report PDF to CarTrustAI for free AI-powered risk and buyer guidance.",
+    "url": "https://www.cartrustai.com",
+    "button": "Preview the free AI review",
+    "theme": "classic",
+    "price": "",
+}
+AD_FIELDS = {"label": 40, "title": 80, "text": 240, "url": 2048, "button": 48, "price": 40}
 DEFAULT_SETTINGS = {
     "bundle_enabled": "0",
     "bundle_title": "Holiday report bundle",
     "bundle_quantity": "10",
     "bundle_price": "3999",
     "bundle_revision": "initial",
+    "bundle_theme": "winter",
+    "bundle_schedule": "manual",
+    "bundle_animation": "auto",
+    "bundle_palette": "auto",
+    "bundle_description": "",
     "member_enabled": "1",
     "member_title": "Member report pack",
     "member_quantity": "3",
     "member_price": "1299",
     "member_revision": "initial",
+    "member_theme": "classic",
+    "member_animation": "auto",
+    "member_palette": "auto",
+    "member_description": "",
     "cartrustai_enabled": "1",
+    "ad_source": "cartrustai",
+    "ad_style_theme": "",
+    "ad_animation": "auto",
+    "ad_palette": "auto",
+    **{f"ad_{key}": value for key, value in CARTRUSTAI_AD.items()},
 }
 BUNDLE_KEYS = ("member", "bundle")
 
@@ -47,6 +138,25 @@ def database(write=False):
 
 def utc_now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def report_access(assigned_at, now=None):
+    """Derive customer portal access from the recorded redemption time."""
+    try:
+        assigned = datetime.fromisoformat((assigned_at or "").replace("Z", "+00:00"))
+    except ValueError:
+        return {"expires_at": None, "expired": False, "expiring_soon": False, "available": True}
+    if assigned.tzinfo is None:
+        assigned = assigned.replace(tzinfo=timezone.utc)
+    now = datetime.now(timezone.utc) if now is None else now
+    expires = assigned + timedelta(days=REPORT_ACCESS_DAYS)
+    expired = now >= expires
+    return {
+        "expires_at": expires.astimezone(timezone.utc).isoformat(timespec="seconds"),
+        "expired": expired,
+        "expiring_soon": not expired and now >= assigned + timedelta(days=REPORT_WARNING_DAYS),
+        "available": not expired,
+    }
 
 
 def init_commerce(conn):
@@ -144,18 +254,73 @@ def offer_settings(conn):
     return settings
 
 
-def report_packs(settings):
+def promotion_today():
+    return datetime.now(PROMOTION_TIMEZONE).date()
+
+
+def holiday_schedule(today=None):
+    calendar = promotion_schedule(today if today is not None else promotion_today())
+    return {
+        key: {**event, "label": PROMOTION_THEMES[event["theme"]]} if event else None
+        for key, event in calendar.items()
+    }
+
+
+def promotion_appearance(theme, animation, palette, fallback="classic"):
+    if theme not in PROMOTION_THEMES:
+        theme = fallback
+    if animation not in PROMOTION_ANIMATIONS:
+        animation = "auto"
+    if palette not in PROMOTION_PALETTES:
+        palette = "auto"
+    return {
+        "theme": theme,
+        "theme_label": PROMOTION_THEMES[theme],
+        "animation": animation,
+        "effect": THEME_EFFECTS[theme] if animation == "auto" else animation,
+        "palette": palette,
+    }
+
+
+def report_packs(settings, *, apply_schedule=False, today=None):
+    schedule = settings["bundle_schedule"]
+    if schedule not in PROMOTION_MODES:
+        schedule = "manual"
+    automatic = apply_schedule and schedule == "automatic"
+    event = holiday_schedule(today)["active"] if automatic else None
     return {
         key: {
             "key": key,
-            "enabled": settings[f"{key}_enabled"] == "1",
+            "enabled": settings[f"{key}_enabled"] == "1" and (
+                key != "bundle" or not automatic or event is not None
+            ),
             "title": settings[f"{key}_title"],
             "quantity": int(settings[f"{key}_quantity"]),
             "price": int(settings[f"{key}_price"]),
             "revision": settings[f"{key}_revision"],
+            **promotion_appearance(
+                event["theme"] if event and key == "bundle" else settings[f"{key}_theme"],
+                settings[f"{key}_animation"],
+                settings[f"{key}_palette"],
+                fallback=DEFAULT_SETTINGS[f"{key}_theme"],
+            ),
+            "description": settings[f"{key}_description"],
+            "schedule": schedule if key == "bundle" else "manual",
         }
         for key in BUNDLE_KEYS
     }
+
+
+def ad_settings(settings):
+    source = settings["ad_source"]
+    fields = (
+        {key: settings[f"ad_{key}"] for key in AD_FIELDS}
+        if source == "custom" else CARTRUSTAI_AD.copy()
+    )
+    # Preserve the theme of older custom ads until an explicit style is saved.
+    theme = settings["ad_style_theme"] or (settings["ad_theme"] if source == "custom" else "classic")
+    appearance = promotion_appearance(theme, settings["ad_animation"], settings["ad_palette"])
+    return {**fields, **appearance, "source": source}
 
 
 def available_count(conn):
@@ -264,7 +429,7 @@ def create_bundle_order(customer, order_id, pack, checkout):
         if not valid_customer_session(conn, customer):
             return "Your account changed. Sign in again before checking out."
         customer_id = customer["id"]
-        current = report_packs(offer_settings(conn))[pack["key"]]
+        current = report_packs(offer_settings(conn), apply_schedule=True)[pack["key"]]
         if not current["enabled"] or current["revision"] != pack["revision"]:
             return "The offer changed. Review the latest price before checking out."
         if conn.execute(
@@ -338,7 +503,7 @@ def claim_report(customer, vin, valid_url):
             return None, "Sign in again to use your report credits."
         report = conn.execute(
             """
-            SELECT links.id, links.report_hidden_at
+            SELECT links.id, links.report_hidden_at, links.assigned_at
             FROM links JOIN bundle_orders ON links.bundle_order_id=bundle_orders.id
             WHERE bundle_orders.customer_id=? AND bundle_orders.status='paid'
             AND links.status='used' AND links.assigned_vin=?
@@ -349,6 +514,8 @@ def claim_report(customer, vin, valid_url):
         if report:
             if report["report_hidden_at"]:
                 return None, "This report is unavailable. Contact support if you need access."
+            if report_access(report["assigned_at"])["expired"]:
+                return None, "This VIN’s report expired. You can still see it in Used History. No credit was used."
             return report["id"], None
 
         order = conn.execute(

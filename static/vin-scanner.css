@@ -6,7 +6,8 @@
 }
 
 .vin-scanner-actions .vin-scanner-button {
-    flex: 1 1 130px;
+    flex: 1 1 max-content;
+    margin: 0;
 }
 
 .vin-scanner-button {
@@ -20,6 +21,30 @@
     font-size: .875rem;
     font-weight: 700;
     cursor: pointer;
+}
+
+.vin-scanner-picker {
+    position: relative;
+    display: grid;
+    place-items: center;
+}
+
+.vin-scanner-picker input[type="file"] {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    opacity: 0;
+    cursor: pointer;
+    font-size: 16px;
+}
+
+.vin-scanner-button:focus-visible,
+.vin-scanner-picker:focus-within {
+    outline: 2px solid #205744;
+    outline-offset: 3px;
 }
 
 .vin-scanner-actions .vin-scanner-camera {
@@ -64,22 +89,56 @@
 .vin-scanner-view {
     position: relative;
     overflow: hidden;
-    aspect-ratio: 4 / 3;
-    max-height: 50vh;
+    isolation: isolate;
+    aspect-ratio: 1;
+    max-height: min(50vh, 340px);
+    max-height: min(50dvh, 340px);
     border-radius: 12px;
     background: #0a1625;
 }
 
 .vin-scanner-view video {
+    display: block;
     width: 100%;
     height: 100%;
-    object-fit: contain;
+    object-fit: cover;
 }
 
 .vin-scanner-guide {
     position: absolute;
-    inset: 34% 8%;
-    border: 2px solid #76e3b7;
-    border-radius: 10px;
+    inset: 12%;
+    z-index: 1;
+    --guide-length: 20px;
+    --guide-weight: 3px;
+    --guide-color: #76e3b7;
+    background:
+        linear-gradient(var(--guide-color), var(--guide-color)) left top / var(--guide-length) var(--guide-weight),
+        linear-gradient(var(--guide-color), var(--guide-color)) right top / var(--guide-length) var(--guide-weight),
+        linear-gradient(var(--guide-color), var(--guide-color)) left bottom / var(--guide-length) var(--guide-weight),
+        linear-gradient(var(--guide-color), var(--guide-color)) right bottom / var(--guide-length) var(--guide-weight),
+        linear-gradient(var(--guide-color), var(--guide-color)) left top / var(--guide-weight) var(--guide-length),
+        linear-gradient(var(--guide-color), var(--guide-color)) right top / var(--guide-weight) var(--guide-length),
+        linear-gradient(var(--guide-color), var(--guide-color)) left bottom / var(--guide-weight) var(--guide-length),
+        linear-gradient(var(--guide-color), var(--guide-color)) right bottom / var(--guide-weight) var(--guide-length);
+    background-repeat: no-repeat;
+    filter: drop-shadow(0 1px 2px #102033c0);
     pointer-events: none;
+}
+
+.vin-scanner-dialog-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.vin-scanner-dialog-actions .vin-scanner-button {
+    flex: 1 1 100px;
+}
+
+@media (orientation: landscape) and (max-height: 600px) {
+    .vin-scanner-view {
+        max-height: 42vh;
+        max-height: 42dvh;
+    }
 }

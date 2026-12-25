@@ -16,7 +16,7 @@ import secrets
 import stripe
 import time
 import unicodedata
-from datetime import date
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from urllib.request import urlopen
@@ -294,6 +294,16 @@ def bundle_payments_ready():
     return bool(stripe.api_key and os.getenv("STRIPE_WEBHOOK_SECRET"))
 
 
+def visible_advertisement(offer):
+    if offer["cartrustai_enabled"] != "1":
+        return None
+    ad = store.ad_settings(offer)
+    checked_url = safe_report_url(ad["url"])
+    if not checked_url or not all(ad[field] for field in ("title", "text", "button")):
+        return None
+    return {**ad, "url": checked_url}
+
+
 def stripe_payload(value):
     # New Stripe SDKs expose objects rather than dicts.
     if hasattr(value, "to_dict_recursive"):
@@ -354,11 +364,11 @@ def home():
         total_sold = base + conn.execute("SELECT COUNT(*) FROM links WHERE status='used'").fetchone()[0]
         offer = store.offer_settings(conn)
         available = store.available_count(conn)
-    packs = store.report_packs(offer)
+    packs = store.report_packs(offer, apply_schedule=True)
     return render_template(
         "index.html",
         total_sold=total_sold,
-        offer=offer,
+        advertisement=visible_advertisement(offer),
         public_pack=packs["bundle"],
         member_pack=packs["member"],
         available=available,
@@ -596,7 +606,8 @@ def account():
         return redirect(url_for("customer_auth", mode="sign-in"))
     with database() as conn:
         orders = store.order_history(conn, customer["id"])
-        packs = store.report_packs(store.offer_settings(conn))
+        offer = store.offer_settings(conn)
+        packs = store.report_packs(offer, apply_schedule=True)
         available = store.available_count(conn)
     paid_orders = [order for order in orders if order["status"] == "paid"]
     credits = sum(order["quantity"] - order["used"] for order in paid_orders)
@@ -607,6 +618,7 @@ def account():
         reports_used=reports_used, pending=pending, stock_available=available > 0,
         packs=[pack for pack in packs.values() if pack["enabled"]],
         available=available, payments_ready=bundle_payments_ready(),
+        advertisement=visible_advertisement(offer),
         now=int(time.time()),
     )
 
@@ -645,10 +657,12 @@ def customer_used_history():
                 """, {"customer_id": customer["id"], "query": report_search.lower(),
                       "start": start, "end": end}
             ).fetchall()
+    now = datetime.now(timezone.utc)
+    reports = [{**dict(row), **store.report_access(row["assigned_at"], now)} for row in reports]
     return render_template(
         "commerce.html", title="Used History", account_customer=customer, used_history=True,
         reports=reports, report_search=report_search, from_date=from_date, to_date=to_date,
-        date_error=date_error,
+        date_error=date_error, report_access_days=store.REPORT_ACCESS_DAYS,
     )
 
 
@@ -663,7 +677,7 @@ def buy_bundle():
         flash("You already have a checkout in progress.")
         return redirect(url_for("account"))
     with database() as conn:
-        pack = store.report_packs(store.offer_settings(conn)).get(request.form.get("pack"))
+        pack = store.report_packs(store.offer_settings(conn), apply_schedule=True).get(request.form.get("pack"))
         available = store.available_count(conn)
     if not pack or not pack["enabled"] or request.form.get("revision") != pack["revision"]:
         flash("This offer changed. Review the current offers before checking out.")
@@ -757,13 +771,19 @@ def open_customer_report(report_id):
             return redirect(url_for("customer_auth", mode="sign-in"))
         report = conn.execute(
             """
-            SELECT url, assigned_vin FROM links JOIN bundle_orders ON links.bundle_order_id=bundle_orders.id
+            SELECT url, assigned_vin, assigned_at FROM links JOIN bundle_orders ON links.bundle_order_id=bundle_orders.id
             WHERE links.id=? AND bundle_orders.customer_id=? AND links.status='used'
             AND bundle_orders.status='paid' AND links.report_hidden_at IS NULL
             """, (report_id, customer["id"])
         ).fetchone()
         if not report:
             abort(404)
+        if store.report_access(report["assigned_at"])["expired"]:
+            return render_template(
+                "commerce.html", title="Report expired", account_customer=customer,
+                error="This report is outside your 14-day access window.",
+                report_expired=True,
+            ), 410
         target = build_forward_url(report["url"], report["assigned_vin"])
         if track_open:
             store.record_report_open(conn, report_id)
@@ -811,9 +831,18 @@ def admin():
     dashboard = get_admin_dashboard_data()
     with database() as conn:
         offer = store.offer_settings(conn)
+    ad_preview = store.ad_settings(offer)
     return render_template(
         "admin.html", message=message, offer=offer, packs=store.report_packs(offer).values(),
-        payments_ready=bundle_payments_ready(), **dashboard
+        themes=store.PROMOTION_THEMES, payments_ready=bundle_payments_ready(),
+        animations=store.PROMOTION_ANIMATIONS, palettes=store.PROMOTION_PALETTES,
+        theme_effects=store.THEME_EFFECTS,
+        holiday_schedule=store.holiday_schedule(),
+        ad_preview=ad_preview, ad_cartrustai=store.CARTRUSTAI_AD,
+        ad_saved_theme=ad_preview["theme"], ad_saved_palette=ad_preview["palette"],
+        ad_saved_animation=ad_preview["animation"],
+        stripe_api_configured=bool(stripe.api_key),
+        stripe_webhook_configured=bool(os.getenv("STRIPE_WEBHOOK_SECRET")), **dashboard
     )
 
 
@@ -839,19 +868,70 @@ def admin_storefront():
         flash("Enter a title, 2–100 report credits, and a total price of at least $0.50.")
         return redirect(url_for("admin", _anchor="storefront"))
 
-    enabled = request.form.get("enabled") == "1"
     values = {
-        f"{key}_enabled": "1" if enabled else "0",
         f"{key}_title": title,
         f"{key}_quantity": str(int(quantity)),
         f"{key}_price": str(int(Decimal(price) * 100)),
     }
     with database(write=True) as conn:
         previous = store.offer_settings(conn)
-        if any(previous[key] != value for key, value in values.items()):
+        if key == "bundle":
+            schedule = request.form.get("schedule", previous["bundle_schedule"])
+            if schedule not in store.PROMOTION_MODES:
+                flash("Choose Manual or Automatic U.S. holidays.")
+                return redirect(url_for("admin", _anchor="storefront"))
+            values["bundle_schedule"] = schedule
+        if any(previous[field] != value for field, value in values.items()):
             values[f"{key}_revision"] = secrets.token_urlsafe(16)
+        theme = request.form.get("theme", previous[f"{key}_theme"])
+        animation = request.form.get("animation", previous[f"{key}_animation"])
+        palette = request.form.get("palette", previous[f"{key}_palette"])
+        description = request.form.get("description", previous[f"{key}_description"]).strip()
+        if (
+            theme not in store.PROMOTION_THEMES
+            or animation not in store.PROMOTION_ANIMATIONS
+            or palette not in store.PROMOTION_PALETTES
+            or len(description) > 200
+        ):
+            flash("Choose a valid theme, animation, and palette. Keep the description under 200 characters.")
+            return redirect(url_for("admin", _anchor="storefront"))
+        values.update({f"{key}_theme": theme, f"{key}_animation": animation,
+                       f"{key}_palette": palette, f"{key}_description": description})
         store.save_settings(conn, values)
     flash("Offer saved." if bundle_payments_ready() else "Offer saved. Checkout opens after Stripe is configured.")
+    return redirect(url_for("admin", _anchor="storefront"))
+
+
+@app.route("/admin/storefront/visibility", methods=["POST"])
+def admin_storefront_visibility():
+    redirect_response = require_admin()
+    if redirect_response:
+        return redirect_response
+
+    target = request.form.get("target")
+    if target not in {*store.BUNDLE_KEYS, "ad"}:
+        abort(400)
+    wants_json = request.accept_mimetypes.best == "application/json"
+    enabled = request.form.get("enabled") == "1"
+    setting = "cartrustai_enabled" if target == "ad" else f"{target}_enabled"
+    value = "1" if enabled else "0"
+    with database(write=True) as conn:
+        current = store.offer_settings(conn)
+        if target == "ad" and enabled and visible_advertisement({**current, setting: value}) is None:
+            message = "Save the advertisement title, description, button and destination before turning it on."
+            if wants_json:
+                return jsonify(message=message), 409
+            flash(message)
+            return redirect(url_for("admin", _anchor="storefront"))
+        values = {setting: value}
+        if target != "ad" and current[setting] != value:
+            values[f"{target}_revision"] = secrets.token_urlsafe(16)
+        store.save_settings(conn, values)
+    label = {"ad": "Advertisement", "bundle": "Holiday promotion", "member": "Member pack"}[target]
+    message = f"{label} turned {'on' if enabled else 'off'}."
+    if wants_json:
+        return jsonify(enabled=enabled, message=message)
+    flash(message)
     return redirect(url_for("admin", _anchor="storefront"))
 
 
@@ -860,11 +940,40 @@ def admin_cartrustai():
     redirect_response = require_admin()
     if redirect_response:
         return redirect_response
+
+    source = request.form.get("source")
+    if source not in {"cartrustai", "custom"}:
+        abort(400)
+    values = {"ad_source": source}
+    if source == "custom":
+        fields = {field: request.form.get(f"ad_{field}", "").strip() for field in store.AD_FIELDS}
+        if (
+            not all(fields[field] for field in ("title", "text", "url", "button"))
+            or any(len(fields[field]) > maximum for field, maximum in store.AD_FIELDS.items())
+            or not safe_report_url(fields["url"])
+        ):
+            flash("Enter valid ad text, a button label, an HTTP or HTTPS link, and a theme.")
+            return redirect(url_for("admin", _anchor="storefront"))
+        values.update({f"ad_{field}": value for field, value in fields.items()})
     with database(write=True) as conn:
-        store.save_settings(conn, {
-            "cartrustai_enabled": "1" if request.form.get("enabled") == "1" else "0"
-        })
-    flash("CarTrustAI visibility updated. Refresh the homepage to see the change.")
+        previous = store.offer_settings(conn)
+        existing_style = store.ad_settings(previous)
+        previous_theme = previous["ad_style_theme"] or (
+            previous["ad_theme"] if source == "custom" else "classic"
+        )
+        theme = request.form.get("ad_style_theme", request.form.get("ad_theme", previous_theme))
+        animation = request.form.get("ad_animation", existing_style["animation"])
+        palette = request.form.get("ad_palette", existing_style["palette"])
+        if (
+            theme not in store.PROMOTION_THEMES
+            or animation not in store.PROMOTION_ANIMATIONS
+            or palette not in store.PROMOTION_PALETTES
+        ):
+            flash("Choose a valid theme, animation, and palette for the advertisement.")
+            return redirect(url_for("admin", _anchor="storefront"))
+        values.update(ad_style_theme=theme, ad_animation=animation, ad_palette=palette)
+        store.save_settings(conn, values)
+    flash("Advertisement saved. Its visibility switch controls both pages.")
     return redirect(url_for("admin", _anchor="storefront"))
 
 
@@ -949,6 +1058,8 @@ def admin_customer(customer_id):
     paid_orders = [order for order in orders if order["status"] == "paid"]
     credits_purchased = sum(order["quantity"] for order in paid_orders)
     credits_used = sum(order["used"] for order in paid_orders)
+    now = datetime.now(timezone.utc)
+    reports = [{**dict(row), **store.report_access(row["assigned_at"], now)} for row in reports]
     return render_template(
         "commerce.html", title="Customer details", admin_customer=customer, orders=orders,
         reports=reports, credits=credits_purchased - credits_used, credits_purchased=credits_purchased,

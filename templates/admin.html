@@ -1,9 +1,69 @@
+{% from 'holiday_offer.html' import holiday_offer %}
+{% from 'storefront_ad.html' import storefront_ad %}
+{% macro appearance_controls(prefix, fields, saved, themes, animations, palettes, theme_effects, theme_title='Promotion theme') %}
+<fieldset class="bundle-appearance">
+    <legend>Appearance</legend>
+    <label for="{{ prefix }}-theme">{{ theme_title }}</label>
+    <select id="{{ prefix }}-theme" name="{{ fields.theme }}" data-style-theme>
+        {% for theme, label in themes.items() %}
+        <option value="{{ theme }}" data-effect="{{ theme_effects.get(theme, 'none') }}"
+                {% if theme == saved.theme %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+    </select>
+    <div class="bundle-fields">
+        <div>
+            <label for="{{ prefix }}-animation">Animation</label>
+            <select id="{{ prefix }}-animation" name="{{ fields.animation }}" data-style-animation>
+                {% for key, label in animations.items() %}
+                <option value="{{ key }}" {% if key == saved.animation %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label for="{{ prefix }}-palette">Color palette</label>
+            <select id="{{ prefix }}-palette" name="{{ fields.palette }}" data-style-palette>
+                {% for key, label in palettes.items() %}
+                <option value="{{ key }}" {% if key == saved.palette %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+    </div>
+</fieldset>
+{% endmacro %}
+{% macro preview_toolbar(identifier) %}
+<div class="promotion-preview__toolbar">
+    <h4 id="{{ identifier }}">Customer preview</h4>
+    <button class="promotion-preview__replay" type="button" data-preview-replay hidden>Replay animation</button>
+</div>
+{% endmacro %}
+{% macro holiday_window(event) %}
+<time datetime="{{ event.start.isoformat() }}">{{ event.start.strftime('%b %d, %Y') }}</time>
+–
+<time datetime="{{ event.end.isoformat() }}">{{ event.end.strftime('%b %d, %Y') }}</time>
+{% endmacro %}
+{% macro visibility_switch(target, title, enabled) %}
+<form class="visibility-form" method="post" action="{{ url_for('admin_storefront_visibility') }}" data-visibility-form>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="target" value="{{ target }}">
+    <label for="show-{{ target }}" class="switch-control">
+        <input id="show-{{ target }}" type="checkbox" role="switch" name="enabled" value="1"
+               aria-label="Show {{ title }}" aria-describedby="visibility-{{ target }}"
+               {% if enabled %}checked{% endif %}>
+        <span class="switch-track" aria-hidden="true"></span>
+    </label>
+    <span class="switch-status" id="visibility-{{ target }}" data-visibility-status
+          aria-live="polite">{{ 'On' if enabled else 'Off' }}</span>
+    <noscript><button class="storefront-button" type="submit">Save visibility</button></noscript>
+</form>
+{% endmacro %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Inventory Admin | ClearVINReport</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='holiday-offer.css') }}">
+    <script defer src="{{ url_for('static', filename='promotion-preview.js') }}"></script>
     <style>
         :root {
             --navy: #13243a;
@@ -291,19 +351,88 @@
             gap: 12px;
         }
         .storefront-nav a { color: var(--green-dark); font-weight: 700; padding: 8px 0; }
-        .storefront-grid { display: grid; grid-template-columns: 1fr 1.3fr; gap: 14px; margin-top: 16px; }
-        .storefront-form { padding: 16px; border: 1px solid var(--line); border-radius: 16px; }
+        .storefront-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 14px; margin-top: 16px; }
+        .storefront-editor { min-width: 0; padding: 18px; border: 1px solid var(--line); border-radius: 18px; background: #fdfefe; }
+        .storefront-editor--ad { grid-row: span 2; }
+        .storefront-editor-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; column-gap: 10px; }
         .storefront-form label { display: block; margin: 12px 0 4px; font-size: .9rem; font-weight: 700; }
-        .storefront-form input:not([type="checkbox"]) {
+        .storefront-form input:not([type="hidden"]),
+        .storefront-form select,
+        .storefront-form textarea {
             width: 100%;
             min-height: 44px;
             padding: 8px 10px;
-            border: 1px solid var(--line);
+            border: 1px solid #afbdc9;
             border-radius: 10px;
+            background: white;
+            color: var(--navy);
             font: inherit;
         }
-        .bundle-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-        .storefront-form .bundle-toggle { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+        .storefront-form textarea { margin-top: 0; min-height: 88px; resize: vertical; }
+        .bundle-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+        .bundle-appearance { min-width: 0; margin: 14px 0 0; padding: 0; border: 0; }
+        .bundle-appearance legend { padding: 0; font-weight: 800; }
+        .holiday-schedule { margin-top: 16px; }
+        .holiday-schedule .hint { margin: 6px 0; }
+        .holiday-schedule__calendar { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: #edf4f7; }
+        .holiday-schedule__calendar p { margin: 3px 0; color: #31465d; font-size: .85rem; }
+        .promotion-preview { min-width: 0; margin-top: 16px; }
+        .promotion-preview__toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+        .promotion-preview__toolbar h4 { margin: 0; }
+        .promotion-preview__replay {
+            min-height: 44px;
+            padding: 7px 11px;
+            border: 1px solid #afbdc9;
+            border-radius: 9px;
+            background: white;
+            color: var(--navy);
+            font: inherit;
+            font-size: .85rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .promotion-preview__replay:disabled { opacity: .55; cursor: default; }
+        .promotion-preview .holiday-offer { margin-top: 7px; }
+        .promotion-preview .holiday-offer__action { cursor: default; }
+        .promotion-preview .hint { margin: 7px 0; }
+        .promotion-preview [hidden] { display: none; }
+        .ad-fields { min-width: 0; margin: 12px 0 0; padding: 0; border: 0; }
+        .ad-fields legend { padding: 0; color: var(--navy); font-weight: 750; }
+        .visibility-form { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+        .switch-control { position: relative; display: inline-grid; align-items: center; width: 54px; height: 44px; cursor: pointer; }
+        .switch-control input { position: absolute; inset: 0; margin: 0; width: 100%; height: 100%; opacity: 0; cursor: inherit; }
+        .switch-track { pointer-events: none; display: block; position: relative; width: 52px; height: 30px; border-radius: 999px; background: #727d8d; }
+        .switch-track::after {
+            position: absolute;
+            content: "";
+            top: 3px;
+            left: 3px;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: white;
+            box-shadow: 0 1px 3px #0004;
+        }
+        .switch-control input:checked + .switch-track { background: var(--green-dark); }
+        .switch-control input:checked + .switch-track::after { transform: translateX(22px); }
+        .switch-control input:focus-visible + .switch-track { outline: 2px solid var(--navy); outline-offset: 3px; }
+        .switch-control input:disabled + .switch-track { opacity: .65; }
+        .switch-status { min-width: 2ch; color: var(--slate); font-size: .84rem; font-weight: 780; }
+        .visibility-message { margin: 0 0 7px; color: var(--slate); font-size: .85rem; }
+        .visibility-message:empty { display: none; }
+        .checkout-status {
+            margin: 9px 0 10px;
+            padding: 9px 11px;
+            border-radius: 10px;
+            background: #edf4f7;
+            color: #31465d;
+            font-size: .85rem;
+            line-height: 1.45;
+        }
+        @media (prefers-reduced-motion: no-preference) {
+            .switch-track { transition: background-color 150ms ease; }
+            .switch-track::after { transition: transform 150ms ease; }
+        }
         .storefront-button {
             min-height: 44px;
             margin-top: 8px;
@@ -324,11 +453,15 @@
             .stats {
                 grid-template-columns: 1fr;
             }
+            .storefront-editor--ad { grid-row: auto; }
 
             .topbar {
                 flex-direction: column;
                 align-items: flex-start;
             }
+        }
+        @media (max-width: 460px) {
+            .bundle-appearance .bundle-fields { grid-template-columns: 1fr; gap: 0; }
         }
     </style>
 </head>
@@ -356,7 +489,7 @@
             <div class="storefront-header">
                 <div>
                     <h2>Storefront controls</h2>
-                    <div class="subtext">Changes appear on the next homepage load.</div>
+                    <div class="subtext">Switches save visibility immediately. Save the card to apply design or price edits.</div>
                 </div>
                 <div class="storefront-nav">
                     <a href="{{ url_for('admin_customers') }}">Customers &amp; orders</a>
@@ -364,43 +497,147 @@
                 </div>
             </div>
             {% if not payments_ready %}
-            <p class="hint">Set up the Stripe webhook before accepting pack payments.</p>
+            <p class="checkout-status">
+                <strong>Pack checkout needs setup.</strong>
+                {% if not stripe_api_configured %}The Stripe API key is missing.{% endif %}
+                {% if not stripe_webhook_configured %}The Stripe webhook signing secret is missing.{% endif %}
+            </p>
             {% endif %}
             <div class="storefront-grid">
-                <form class="storefront-form" method="post" action="{{ url_for('admin_cartrustai') }}">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <h3>CarTrustAI advertisement</h3>
-                    <p class="subtext">Currently {{ 'visible' if offer.cartrustai_enabled == '1' else 'hidden' }} on the homepage.</p>
-                    <button class="storefront-button" name="enabled" value="{{ '0' if offer.cartrustai_enabled == '1' else '1' }}">
-                        {{ 'Hide advertisement' if offer.cartrustai_enabled == '1' else 'Show advertisement' }}
-                    </button>
-                </form>
-                {% for pack in packs %}
-                <form class="storefront-form" method="post" action="{{ url_for('admin_storefront') }}">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <input type="hidden" name="pack" value="{{ pack.key }}">
-                    <h3>{{ 'Member pack' if pack.key == 'member' else 'Holiday bundle' }}</h3>
-                    <label for="{{ pack.key }}-title">Offer name</label>
-                    <input id="{{ pack.key }}-title" name="title" value="{{ pack.title }}" maxlength="80" required>
-                    <div class="bundle-fields">
-                        <div>
-                            <label for="{{ pack.key }}-quantity">Report credits</label>
-                            <input id="{{ pack.key }}-quantity" type="number" name="quantity" min="2" max="100" value="{{ pack.quantity }}" required>
-                        </div>
-                        <div>
-                            <label for="{{ pack.key }}-price">Total price (USD)</label>
-                            <input id="{{ pack.key }}-price" type="number" name="price" min="0.50" max="9999.99" step="0.01" value="{{ money(pack.price)[1:] }}" required>
-                        </div>
+                <article class="storefront-editor storefront-editor--ad">
+                    <div class="storefront-editor-heading">
+                        <h3>Advertisement</h3>
+                        {{ visibility_switch('ad', 'advertisement', offer.cartrustai_enabled == '1') }}
                     </div>
-                    <label class="bundle-toggle">
-                        <input type="checkbox" name="enabled" value="1" {% if pack.enabled %}checked{% endif %}>
-                        {{ 'Offer to signed-in customers' if pack.key == 'member' else 'Show holiday bundle on the homepage and in My Reports' }}
-                    </label>
-                    {% if available < pack.quantity %}
-                    <p class="hint">Checkout opens when {{ pack.quantity }} unreserved links are available.</p>
-                    {% endif %}
-                    <button class="storefront-button" type="submit">Save promotion</button>
-                </form>
+                    <p class="visibility-message" data-visibility-message role="status"></p>
+                    <p class="subtext">Appears on the homepage and in My Reports when on.</p>
+                    <form class="storefront-form" method="post" action="{{ url_for('admin_cartrustai') }}" data-ad-editor>
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <label for="ad-source">Ad preset</label>
+                        <select id="ad-source" name="source">
+                            <option value="cartrustai" {% if offer.ad_source != 'custom' %}selected{% endif %}>CarTrustAI</option>
+                            <option value="custom" {% if offer.ad_source == 'custom' %}selected{% endif %}>Custom advertisement</option>
+                        </select>
+                        <p class="hint" data-ad-preset-note>CarTrustAI uses the standard message and sends customers to CarTrustAI.com.</p>
+                        <fieldset class="ad-fields" data-custom-ad>
+                            <legend>Custom ad</legend>
+                            <label for="ad-title">Headline</label>
+                            <input id="ad-title" name="ad_title" value="{{ offer.ad_title }}" maxlength="80" data-custom-required>
+                            <label for="ad-text">Message</label>
+                            <textarea id="ad-text" name="ad_text" rows="3" maxlength="240" data-custom-required>{{ offer.ad_text }}</textarea>
+                            <div class="bundle-fields">
+                                <div>
+                                    <label for="ad-label">Badge <span class="subtext">(optional)</span></label>
+                                    <input id="ad-label" name="ad_label" value="{{ offer.ad_label }}" maxlength="40">
+                                </div>
+                                <div>
+                                    <label for="ad-price">Price text <span class="subtext">(optional)</span></label>
+                                    <input id="ad-price" name="ad_price" value="{{ offer.ad_price }}" maxlength="40" placeholder="e.g. Free or $9.99">
+                                </div>
+                            </div>
+                            <label for="ad-url">Destination URL</label>
+                            <input id="ad-url" name="ad_url" type="url" value="{{ offer.ad_url }}" maxlength="2048" placeholder="https://example.com/" data-custom-required>
+                            <label for="ad-button">Link text</label>
+                            <input id="ad-button" name="ad_button" value="{{ offer.ad_button }}" maxlength="48" data-custom-required>
+                            <p class="hint">This ad opens its link. Display price text does not set a checkout price.</p>
+                        </fieldset>
+                        {{ appearance_controls('ad', {'theme': 'ad_style_theme', 'animation': 'ad_animation', 'palette': 'ad_palette'},
+                            {'theme': ad_saved_theme, 'animation': ad_saved_animation, 'palette': ad_saved_palette},
+                            themes, animations, palettes, theme_effects, 'Ad theme') }}
+                        {% if ad_preview and ad_cartrustai %}
+                        <section class="promotion-preview" aria-labelledby="ad-preview-heading" data-promotion-editor-preview="ad"
+                                 data-ad-preset="{{ ad_cartrustai|tojson|forceescape }}">
+                            {{ preview_toolbar('ad-preview-heading') }}
+                            {{ storefront_ad(ad_preview, preview=True) }}
+                        </section>
+                        {% endif %}
+                        <button class="storefront-button" type="submit">Save advertisement</button>
+                    </form>
+                </article>
+                {% for pack in packs %}
+                {% set pack_title = 'Member pack' if pack.key == 'member' else 'Holiday bundle' %}
+                <article class="storefront-editor">
+                    <div class="storefront-editor-heading">
+                        <h3>{{ pack_title }}</h3>
+                        {{ visibility_switch(pack.key, pack_title|lower, pack.enabled) }}
+                    </div>
+                    <p class="visibility-message" data-visibility-message role="status"></p>
+                    <p class="subtext">
+                        {% if pack.key == 'bundle' %}
+                        The switch enables this bundle. Its schedule controls when it appears on the homepage and in My Reports.
+                        {% else %}
+                        Appears on the homepage and in My Reports when on. Customers sign in to buy.
+                        {% endif %}
+                    </p>
+                    <p class="checkout-status">
+                        <strong>Checkout</strong>
+                        {% if not payments_ready %}Waiting for Stripe setup.
+                        {% endif %}
+                        {% if available < pack.quantity %}Needs {{ pack.quantity }} available links. You have {{ available }}.
+                        {% elif payments_ready %}Stripe and stock are ready for this pack.{% endif %}
+                    </p>
+                    <form class="storefront-form" method="post" action="{{ url_for('admin_storefront') }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="pack" value="{{ pack.key }}">
+                        <label for="{{ pack.key }}-title">Offer name</label>
+                        <input id="{{ pack.key }}-title" name="title" value="{{ pack.title }}" maxlength="80" required>
+                        <div class="bundle-fields">
+                            <div>
+                                <label for="{{ pack.key }}-quantity">Report credits</label>
+                                <input id="{{ pack.key }}-quantity" type="number" name="quantity" min="2" max="100" value="{{ pack.quantity }}" required>
+                            </div>
+                            <div>
+                                <label for="{{ pack.key }}-price">Total price (USD)</label>
+                                <input id="{{ pack.key }}-price" type="number" name="price" min="0.50" max="9999.99" step="0.01" value="{{ money(pack.price)[1:] }}" required>
+                            </div>
+                        </div>
+                        {% set calendar_event = none %}
+                        {% if pack.key == 'bundle' %}
+                        {% set calendar = holiday_schedule|default({}) %}
+                        {% set calendar_event = calendar.active or calendar.upcoming %}
+                        <div class="holiday-schedule">
+                            <label for="bundle-schedule">Schedule</label>
+                            <select id="bundle-schedule" name="schedule" aria-describedby="bundle-schedule-help">
+                                <option value="manual" {% if pack.schedule != 'automatic' %}selected{% endif %}>Manual</option>
+                                <option value="automatic" {% if pack.schedule == 'automatic' %}selected{% endif %}>Automatic U.S. holidays</option>
+                            </select>
+                            <p class="hint" id="bundle-schedule-help">
+                                Manual shows your chosen theme whenever the switch is on. Automatic rotates themes and shows the offer during holiday windows in New York time. The switch overrides both modes.
+                            </p>
+                            <p class="hint">
+                                Most windows run three days before through three days after. Christmas runs December 18–27, and New Year’s runs December 28–January 5. Overlapping holidays take turns.
+                            </p>
+                            <div class="holiday-schedule__calendar">
+                                {% if calendar.active %}
+                                <p><strong>Current calendar theme:</strong> {{ calendar.active.label }} · {{ holiday_window(calendar.active) }}</p>
+                                {% else %}
+                                <p>There’s no holiday window today.</p>
+                                {% endif %}
+                                {% if calendar.upcoming %}
+                                <p><strong>Next on the calendar:</strong> {{ calendar.upcoming.label }} · {{ holiday_window(calendar.upcoming) }}</p>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% endif %}
+                        <label for="{{ pack.key }}-description">Description <span class="subtext">(optional)</span></label>
+                        <textarea id="{{ pack.key }}-description" name="description" rows="2" maxlength="200">{{ pack.description }}</textarea>
+                        {{ appearance_controls(pack.key, {'theme': 'theme', 'animation': 'animation', 'palette': 'palette'},
+                            pack, themes, animations, palettes, theme_effects,
+                            'Manual theme' if pack.key == 'bundle' else 'Member pack theme') }}
+                        <section class="promotion-preview" aria-labelledby="{{ pack.key }}-editor-preview-heading" data-promotion-editor-preview="pack"
+                                 {% if calendar_event %}data-calendar-theme="{{ calendar_event.theme }}" data-calendar-label="{{ calendar_event.label }}"{% endif %}>
+                            {{ preview_toolbar(pack.key ~ '-editor-preview-heading') }}
+                            {% if calendar_event %}
+                            <p class="hint" data-calendar-preview-note hidden>Automatic theme preview: {{ calendar_event.label }}.</p>
+                            {% endif %}
+                            {% call holiday_offer(pack, money(pack.price), heading='h3', preview=True) %}
+                                <span class="holiday-offer__action" aria-hidden="true">{{ 'Get the bundle' if pack.key == 'bundle' else 'Get the member pack' }} →</span>
+                            {% endcall %}
+                            <p class="hint">Save the promotion to publish these changes.</p>
+                        </section>
+                        <button class="storefront-button" type="submit">Save promotion</button>
+                    </form>
+                </article>
                 {% endfor %}
             </div>
         </section>
@@ -533,6 +770,56 @@
             });
             visibleCount.textContent = visible;
         });
+
+        for (const form of document.querySelectorAll("[data-visibility-form]")) {
+            const toggle = form.elements.enabled;
+            const status = form.querySelector("[data-visibility-status]");
+            const message = form.closest(".storefront-editor").querySelector("[data-visibility-message]");
+            let saved = toggle.checked;
+            toggle.addEventListener("change", async () => {
+                const fields = new FormData(form);
+                toggle.disabled = true;
+                status.textContent = "Saving…";
+                message.textContent = "";
+                try {
+                    const response = await fetch(form.action, {
+                        method: "POST",
+                        body: fields,
+                        headers: { Accept: "application/json" },
+                    });
+                    const result = await response.json();
+                    if (!response.ok || typeof result.enabled !== "boolean") {
+                        throw new Error(result.message || "Visibility could not be saved.");
+                    }
+                    saved = result.enabled;
+                    message.textContent = result.message || "Visibility saved.";
+                } catch (error) {
+                    message.textContent = error instanceof SyntaxError
+                        ? "Visibility could not be saved. Refresh and sign in again if prompted."
+                        : error.message || "Visibility could not be saved. Try again.";
+                } finally {
+                    toggle.checked = saved;
+                    status.textContent = saved ? "On" : "Off";
+                    toggle.disabled = false;
+                }
+            });
+        }
+
+        const adEditor = document.querySelector("[data-ad-editor]");
+        const preset = adEditor.elements.source;
+        const customAd = adEditor.querySelector("[data-custom-ad]");
+        const presetNote = adEditor.querySelector("[data-ad-preset-note]");
+        function updateAdEditor() {
+            const isCustom = preset.value === "custom";
+            customAd.hidden = !isCustom;
+            customAd.disabled = !isCustom;
+            presetNote.hidden = isCustom;
+            for (const field of customAd.querySelectorAll("[data-custom-required]")) {
+                field.required = isCustom;
+            }
+        }
+        preset.addEventListener("change", updateAdEditor);
+        updateAdEditor();
     </script>
 </body>
 </html>

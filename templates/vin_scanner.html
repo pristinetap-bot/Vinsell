@@ -2,6 +2,14 @@
 <template id="vin-scanner-actions">
     <div class="vin-scanner-actions">
         <button class="vin-scanner-button vin-scanner-camera" type="button">Scan VIN barcode</button>
+        <label class="vin-scanner-button vin-scanner-picker">
+            <input class="vin-scanner-photo-capture" type="file" accept="image/*" capture="environment">
+            <span>Take photo</span>
+        </label>
+        <label class="vin-scanner-button vin-scanner-picker">
+            <input class="vin-scanner-photo-file" type="file" accept="image/*">
+            <span>Choose photo</span>
+        </label>
         <button class="vin-scanner-button vin-scanner-copy" type="button" hidden>Copy VIN</button>
         <p class="vin-scanner-note" role="status"></p>
     </div>
@@ -10,7 +18,7 @@
     <div class="vin-scanner-header">
         <div>
             <h2 id="vin-scanner-title">Scan VIN barcode</h2>
-            <p>Point the rear camera at the barcode on the driver-door label. Keep the full barcode inside the guide.</p>
+            <p>Center the full barcode from the driver-door label. Hold your phone upright or sideways.</p>
         </div>
         <button class="vin-scanner-button vin-scanner-close" type="button">Close</button>
     </div>
@@ -18,5 +26,9 @@
         <div class="vin-scanner-guide" aria-hidden="true"></div>
     </div>
     <p class="vin-scanner-status" role="status"></p>
+    <div class="vin-scanner-dialog-actions" role="group" aria-label="Read a photo of the VIN barcode">
+        <button class="vin-scanner-button vin-scanner-dialog-capture" type="button">Take photo</button>
+        <button class="vin-scanner-button vin-scanner-dialog-file" type="button">Choose photo</button>
+    </div>
 </dialog>
 <script defer src="{{ url_for('static', filename='vin-scanner.js') }}"></script>

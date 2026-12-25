@@ -13,10 +13,10 @@ database, its backups, local demo data, and credentials outside Git.
 ```sh
 cd /Users/mattbook/Desktop/vinsell
 git status --short
-git add -- app.py store.py DEPLOYMENT.md templates/admin.html \
+git add -- app.py store.py holiday_calendar.py tests/test_holiday_calendar.py DEPLOYMENT.md templates/admin.html \
   templates/admin_login.html templates/admin_links.html templates/commerce.html templates/index.html \
-  templates/vin_scanner.html static/commerce.css static/vin-scanner.css \
-  static/vin-scanner.js
+  templates/holiday_offer.html templates/storefront_ad.html templates/vin_scanner.html static/commerce.css \
+  static/holiday-offer.css static/promotion-preview.js static/vin-scanner.css static/vin-scanner.js
 git diff --cached --check
 git diff --cached --name-only
 ```
@@ -26,7 +26,7 @@ The local preview's demo user, sample reports, and simulated checkout live
 outside the repository and are separate from the production database.
 
 ```sh
-git commit -m "Add customer credit portal and shared report inventory"
+git commit -m "Schedule holiday promotions and expire used report access"
 git push origin main
 ```
 
@@ -39,9 +39,9 @@ sudo systemctl show clearvinreport.service \
 
 Use the reported working directory and existing Gunicorn Python environment.
 Check the service configuration privately for `DATABASE_PATH`. When it is
-unset, the app uses `links.db` beside `app.py`. If the original is in the Git
-checkout, move the live database outside it during this release. A fresh
-checkout otherwise risks serving the sample file.
+unset, the app uses `links.db` beside `app.py`. An existing checkout can keep
+its live database in place if the incoming code does not modify `links.db`.
+A fresh checkout needs the live database path configured explicitly.
 
 The examples below assume `~/Vinsell`. Replace the example database path with
 the actual active database path.
@@ -63,7 +63,7 @@ Use the same Python environment as Gunicorn to verify the required imports and
 SQLite version. This test can run without opening the production database.
 
 ```sh
-/path/to/venv/bin/python -c 'import flask, stripe, sqlite3, sys; print(sys.version, sqlite3.sqlite_version); assert sys.version_info >= (3, 9) and sqlite3.sqlite_version_info >= (3, 24, 0)'
+/path/to/venv/bin/python -c 'import flask, stripe, sqlite3, sys; from zoneinfo import ZoneInfo; ZoneInfo("America/New_York"); print(sys.version, sqlite3.sqlite_version); assert sys.version_info >= (3, 9) and sqlite3.sqlite_version_info >= (3, 24, 0)'
 ```
 
 ## 3. Stop the service and take a database snapshot
@@ -83,10 +83,11 @@ test -f "$database_path" &&
   sudo sqlite3 -readonly "$backup_dir/links.db" 'PRAGMA quick_check;'
 ```
 
-If the database is already outside Git, keep its current path. If it is inside
-Git, create the external database from this snapshot. Substitute the service
-user and group reported by systemd. Choose a new destination if the target
-already exists and verify that the service can write to its parent directory.
+If the incoming commit does not touch the database, keep the active path
+unchanged. To move the database outside Git separately, use the snapshot
+to create an external database. Substitute the service user and group
+reported by systemd, and verify that the service can write to the parent
+directory and that `DATABASE_PATH` points to the new file before starting.
 
 ```sh
 sudo test ! -e /var/lib/vinsell/links.db &&
@@ -188,9 +189,10 @@ database before enabling live bundle sales.
    usage, while the admin portal retains transaction details.
 5. Open the trusted HTTPS URL directly in iPhone Safari and Android Chrome.
    Tap the scan control, allow camera access, and scan a physical VIN barcode.
-   Verify that all 17 characters reach the form. Try closing the scanner and
-   declining camera access, then enter a VIN manually. A plain HTTP LAN
-   address typically cannot access the phone camera. If a Content Security
+   Test horizontal and vertical barcodes. Verify **Take photo**, **Choose
+   photo**, and **Copy VIN** on the homepage and in My Reports. Try closing
+   the scanner and declining camera access, then enter a VIN manually. A
+   plain HTTP LAN address typically cannot access the phone camera. If a Content Security
    Policy is configured, allow the scanner's pinned jsDelivr script and
    confirm `Permissions-Policy` permits same-origin camera access.
    [WebKit camera security requirements](https://webkit.org/blog/7763/a-closer-look-into-webrtc/)
@@ -200,6 +202,27 @@ to payment configuration and available inventory. Turning an offer off
 removes it from the storefront and My Reports and blocks new checkouts.
 An existing checkout keeps the quoted price until
 payment, cancellation, or expiry.
+
+In **Storefront controls**, the visibility switches save independently of the
+offer and ad editors. Choose a seasonal theme, save the bundle's price and
+credit quantity, and turn on the offer when checkout is verified. The holiday
+editor previews the selected theme and lets you override its animation and
+color palette. Choose **No animation** to keep the card static. The member
+pack and either advertisement preset have independent appearance settings.
+
+The holiday bundle defaults to **Manual** for existing installations. Choose
+**Automatic U.S. holidays** in the bundle's Schedule dropdown, save, and
+keep its visibility switch on. Automatic mode uses New York time and hides
+the bundle between events. Most events run three days on either side of the
+holiday. Christmas runs December 18–27, and New Year's runs December 28–
+January 5. The closer holiday takes priority when windows overlap. Admin
+shows the effective current and upcoming dates. The original manual design
+can be restored by switching back to Manual.
+
+Enabled member and holiday offers appear on the homepage and in **My Reports** even
+when checkout is temporarily unavailable. Customers sign in to buy either pack. The
+advertisement switch separately controls the CarTrustAI preset or a custom
+linked card on the homepage and in **My Reports**.
 
 Before opening bundle checkout, the app checks that the requested number of
 links is available at that moment. Payment grants credits. All unused
@@ -227,6 +250,10 @@ credits.
 - Hide a report to remove its link from the customer portal. The assignment
   remains in the order history and the link stays used. Contact the report
   provider if a previously shared external URL needs to be revoked.
+- Used History warns 10 days after redemption and stops opening the link
+  after 14 days. The redemption, dates, and credit deduction remain in
+  history. This covers customer portal access to timestamped reports.
+  External report URLs follow the provider's own access policy.
 - Issue refunds and handle disputes through Stripe. The app does not
   automatically adjust report credits when Stripe refunds a payment.
   Review report usage and account access when reconciling a refund.

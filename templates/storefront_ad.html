@@ -1,0 +1,28 @@
+{% from 'holiday_offer.html' import promotion_effect, start_effect %}
+
+{% macro storefront_ad(advertisement, preview=False) %}
+{% if advertisement %}
+{% set theme = advertisement.theme|default('classic') %}
+{% set palette = advertisement.palette|default('auto') %}
+{% set effect = advertisement.effect|default('snow' if theme in ['winter', 'christmas'] else 'none') %}
+{% set tag = 'div' if preview else 'a' %}
+<{{ tag }} class="storefront-ad storefront-theme--{{ theme }}{% if palette != 'auto' %} storefront-palette--{{ palette }}{% endif %}"
+    {% if preview %}data-promotion-preview{% else %}href="{{ advertisement.url }}" target="_blank" rel="noopener noreferrer"{% endif %}>
+    {{ promotion_effect(effect, preview=preview) }}
+    <span class="storefront-ad__body">
+        {% if preview or advertisement.label %}
+        <span class="storefront-ad__label"{% if preview %} data-preview-badge{% endif %}{% if not advertisement.label %} hidden{% endif %}>{{ advertisement.label }}</span>
+        {% endif %}
+        <strong class="storefront-ad__title"{% if preview %} data-preview-title{% endif %}>{{ advertisement.title }}</strong>
+        {% if preview or advertisement.price %}
+        <span class="storefront-ad__price"{% if preview %} data-preview-price{% endif %}{% if not advertisement.price %} hidden{% endif %}>{{ advertisement.price }}</span>
+        {% endif %}
+        {% if preview or advertisement.text %}
+        <span class="storefront-ad__text"{% if preview %} data-preview-description{% endif %}{% if not advertisement.text %} hidden{% endif %}>{{ advertisement.text }}</span>
+        {% endif %}
+        <span class="storefront-ad__action"><span{% if preview %} data-preview-action{% endif %}>{{ advertisement.button }}</span> <span aria-hidden="true">↗</span></span>
+    </span>
+</{{ tag }}>
+{% if not preview and effect != 'none' %}{{ start_effect() }}{% endif %}
+{% endif %}
+{% endmacro %}

@@ -1,3 +1,5 @@
+{% from 'holiday_offer.html' import holiday_offer %}
+{% from 'storefront_ad.html' import storefront_ad %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -223,26 +225,8 @@
             font-weight: 800;
         }
 
-        .bundle-card {
-            margin-top: 16px;
-            padding: 14px;
-            border: 1px solid rgba(29, 155, 98, .26);
-            border-radius: 16px;
-            background: #eff8f3;
-            text-align: left;
-        }
-
-        .bundle-card h2 { margin: 0; font-size: 1.08rem; }
-        .bundle-card p { margin: 6px 0; color: var(--slate); font-size: .9rem; line-height: 1.45; }
-        .bundle-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 8px; }
-        .bundle-actions a { display: inline-flex; align-items: center; min-height: 44px; }
-        .bundle-actions .join-link {
-            padding: 9px 13px;
-            border-radius: 10px;
-            background: var(--green-dark);
-            color: white;
-            text-decoration: none;
-        }
+        .bundle-actions { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; }
+        .bundle-actions .storefront-ad__action { display: inline-flex; align-items: center; min-height: 44px; }
 
         .btn {
             width: 100%;
@@ -295,62 +279,6 @@
 
         .help a:hover {
             text-decoration: underline;
-        }
-
-        .analysis-card {
-            display: block;
-            margin: 0 0 12px;
-            padding: 13px 15px;
-            border: 1px solid rgba(29, 155, 98, 0.22);
-            border-radius: 16px;
-            background: linear-gradient(145deg, rgba(29, 155, 98, 0.1), rgba(255, 255, 255, 0.96));
-            color: inherit;
-            text-align: left;
-            text-decoration: none;
-            transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
-        }
-
-        .analysis-card:hover,
-        .analysis-card:focus-visible {
-            transform: translateY(-1px);
-            border-color: var(--green);
-            box-shadow: 0 10px 24px rgba(29, 155, 98, 0.14);
-            outline: none;
-        }
-
-        .analysis-kicker {
-            color: var(--green-dark);
-            font-size: 0.76rem;
-            font-weight: 800;
-            letter-spacing: 0.1em;
-            text-transform: uppercase;
-        }
-
-        .analysis-title {
-            margin-top: 4px;
-            font-size: 1rem;
-            font-weight: 800;
-        }
-
-        .analysis-copy {
-            margin: 4px 0 9px;
-            color: var(--slate);
-            font-size: 0.88rem;
-            line-height: 1.5;
-        }
-
-        .analysis-link {
-            display: inline-block;
-            color: var(--green-dark);
-            font-size: 0.82rem;
-            font-weight: 800;
-            text-decoration: underline;
-            text-underline-offset: 3px;
-        }
-
-        .analysis-link:hover,
-        .analysis-link:focus-visible {
-            color: var(--navy);
         }
 
         @media (max-width: 760px) {
@@ -459,21 +387,12 @@
                 font-size: 0.7rem;
             }
 
-            .analysis-card {
-                padding: 12px;
-                border-radius: 14px;
-            }
-
-            .analysis-copy {
-                margin-bottom: 11px;
-                font-size: 0.82rem;
-            }
-
             .help {
                 margin-top: 10px;
             }
         }
     </style>
+    {% if public_pack.enabled or member_pack.enabled or advertisement %}<link rel="stylesheet" href="{{ url_for('static', filename='holiday-offer.css') }}">{% endif %}
 </head>
 <body>
     <div class="wrap">
@@ -513,46 +432,46 @@
                     <div class="flow-note">Apple Pay or card checkout available through Stripe</div>
                 </section>
 
-                {% if offer.cartrustai_enabled == "1" %}
-                <a class="analysis-card" href="https://www.cartrustai.com" target="_blank" rel="noopener noreferrer" aria-label="Preview the free AI report review on CarTrustAI">
-                    <div class="analysis-kicker">Free AI report review</div>
-                    <div class="analysis-title">Make your report easier to understand</div>
-                    <p class="analysis-copy">After purchase, upload your report PDF to CarTrustAI for free AI-powered risk and buyer guidance.</p>
-                    <span class="analysis-link">Preview the free AI review ↗</span>
-                </a>
-                {% endif %}
+                {{ storefront_ad(advertisement) }}
 
                 <button class="btn" id="buy-button" type="submit" disabled>Verify VIN to Continue</button>
             </form>
 
+            {% if public_pack.enabled %}
+            {% call holiday_offer(public_pack, money(public_pack.price)) %}
+                {% if not payments_ready %}
+                    <p class="holiday-offer__status">Bundle checkout is temporarily unavailable.</p>
+                {% elif available < public_pack.quantity %}
+                    <p class="holiday-offer__status">This bundle is currently out of stock.</p>
+                {% else %}
+                    <a class="holiday-offer__action" href="{{ url_for('account', _anchor='buy-credits') if customer else url_for('customer_auth', mode='register') }}">Get the bundle →</a>
+                {% endif %}
+            {% endcall %}
+            {% endif %}
+            {% if member_pack.enabled %}
+            {% call holiday_offer(member_pack, money(member_pack.price)) %}
+                {% if not payments_ready %}
+                <p class="holiday-offer__status">Member pack checkout is temporarily unavailable.</p>
+                {% elif available < member_pack.quantity %}
+                <p class="holiday-offer__status">This member pack is currently out of stock.</p>
+                {% else %}
+                <div class="bundle-actions">
+                    {% if customer %}
+                    <a class="holiday-offer__action" href="{{ url_for('account', _anchor='member-pack') }}">View member pack →</a>
+                    {% else %}
+                    <a class="holiday-offer__action" href="{{ url_for('customer_auth', mode='register') }}">Create a free account</a>
+                    <a class="storefront-ad__action" href="{{ url_for('customer_auth', mode='sign-in') }}">Sign in</a>
+                    {% endif %}
+                </div>
+                {% endif %}
+            {% endcall %}
+            {% endif %}
+            {% if not member_pack.enabled or customer or not payments_ready or available < member_pack.quantity %}
+            <a class="account-link" href="{{ url_for('account') }}">My Reports</a>
+            {% endif %}
             <div class="trust">
                 <div class="chip">VIN verified &nbsp;•&nbsp; Stripe secure &nbsp;•&nbsp; Apple Pay</div>
             </div>
-
-            {% if public_pack.enabled %}
-            <section class="bundle-card" aria-labelledby="bundle-heading">
-                <h2 id="bundle-heading">{{ public_pack.title }}</h2>
-                <p><strong>{{ public_pack.quantity }} reports for {{ money(public_pack.price) }}</strong> · One-time payment</p>
-                <p>Use your credits one VIN at a time from My Reports when reports are in stock.</p>
-                {% if payments_ready and available >= public_pack.quantity %}
-                    <a class="account-link" href="{{ url_for('account') if customer else url_for('customer_auth', mode='register') }}">Get the bundle →</a>
-                {% else %}
-                    <p>Currently unavailable.</p>
-                {% endif %}
-            </section>
-            {% endif %}
-            {% if member_pack.enabled and payments_ready and not customer %}
-            <section class="bundle-card" aria-labelledby="member-heading">
-                <h2 id="member-heading">Member offer · {{ member_pack.quantity }} reports for {{ money(member_pack.price) }}</h2>
-                <p>Save your credits and find your reports anytime in My Reports.</p>
-                <div class="bundle-actions">
-                    <a class="account-link join-link" href="{{ url_for('customer_auth', mode='register') }}">Create a free account</a>
-                    <a class="account-link" href="{{ url_for('customer_auth', mode='sign-in') }}">Sign in</a>
-                </div>
-            </section>
-            {% else %}
-            <a class="account-link" href="{{ url_for('account') }}">My Reports</a>
-            {% endif %}
             <div class="help">
                 Need help? <a href="mailto:clearvinreport.org@gmail.com">clearvinreport.org@gmail.com</a>
             </div>

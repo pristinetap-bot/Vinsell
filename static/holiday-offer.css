@@ -1,0 +1,610 @@
+.holiday-offer,
+.storefront-ad {
+    --sale-bg: #0e352d;
+    --sale-glow: #28634f;
+    --sale-inset: #082b24;
+    --sale-border: #417c68;
+    --sale-ink: #f9fffc;
+    --sale-muted: #deede6;
+    --sale-badge: #c6f2e1;
+    --sale-accent: #ffdfa0;
+    --sale-button-ink: #172d22;
+    isolation: isolate;
+    position: relative;
+    overflow: hidden;
+    padding: clamp(16px, 4vw, 23px);
+    border: 1px solid var(--sale-border);
+    border-radius: 16px;
+    background: radial-gradient(ellipse at 94% 0%, var(--sale-glow), transparent 72%), var(--sale-bg);
+    box-shadow: 0 12px 24px #11372e25;
+    color: var(--sale-ink);
+    overflow-wrap: anywhere;
+    text-align: left;
+}
+
+.holiday-offer {
+    margin-top: 16px;
+    scroll-margin-top: 16px;
+}
+
+.storefront-theme--classic {
+    --sale-bg: #e8f5ee;
+    --sale-glow: #f7fcf8;
+    --sale-inset: #f2faf5;
+    --sale-border: #a9d2bd;
+    --sale-ink: #13243a;
+    --sale-muted: #405b52;
+    --sale-badge: #156843;
+    --sale-accent: #145c3f;
+    --sale-button-ink: #fff;
+    box-shadow: none;
+}
+
+.storefront-theme--winter {
+    --sale-bg: #0d2b46;
+    --sale-glow: #235b75;
+    --sale-inset: #0b2238;
+    --sale-border: #548aa9;
+    --sale-muted: #d9eef9;
+    --sale-badge: #baeafe;
+    --sale-accent: #bcecff;
+    --sale-button-ink: #102b40;
+}
+
+.storefront-theme--black-friday {
+    --sale-bg: #151416;
+    --sale-glow: #514128;
+    --sale-inset: #201d21;
+    --sale-border: #80653e;
+    --sale-muted: #e9e2d5;
+    --sale-badge: #f4da9a;
+    --sale-accent: #ffdc80;
+}
+
+.storefront-theme--cyber-monday,
+.storefront-theme--new-year {
+    --sale-bg: #201535;
+    --sale-glow: #4b3069;
+    --sale-inset: #271a3a;
+    --sale-border: #755c99;
+    --sale-muted: #e8dcf7;
+    --sale-badge: #ead4ff;
+    --sale-accent: #f0d2ff;
+}
+
+.storefront-theme--new-year {
+    --sale-bg: #141b38;
+    --sale-glow: #433958;
+    --sale-inset: #222442;
+    --sale-badge: #fff0bd;
+    --sale-accent: #fff0bd;
+}
+
+.storefront-theme--mlk,
+.storefront-theme--juneteenth {
+    --sale-bg: #21251d;
+    --sale-glow: #495533;
+    --sale-inset: #222e24;
+    --sale-border: #74834e;
+    --sale-muted: #eeeade;
+    --sale-badge: #ffecc2;
+    --sale-accent: #ffdb8d;
+}
+
+.storefront-theme--juneteenth {
+    --sale-bg: #172921;
+    --sale-glow: #813b39;
+    --sale-border: #8e6549;
+}
+
+.storefront-theme--presidents-day,
+.storefront-theme--memorial-day,
+.storefront-theme--independence-day,
+.storefront-theme--veterans-day {
+    --sale-bg: #18263f;
+    --sale-glow: #4d3955;
+    --sale-inset: #182238;
+    --sale-border: #6a769c;
+    --sale-muted: #e1e9fa;
+    --sale-badge: #ffe2df;
+    --sale-accent: #ffdfdc;
+    --sale-button-ink: #27243b;
+}
+
+.storefront-theme--independence-day {
+    --sale-glow: #75404c;
+    --sale-border: #ad6273;
+}
+
+.storefront-theme--memorial-day,
+.storefront-theme--veterans-day {
+    --sale-glow: #425e74;
+    --sale-accent: #e3edf9;
+}
+
+.storefront-theme--valentines {
+    --sale-bg: #42192d;
+    --sale-glow: #782941;
+    --sale-inset: #3c1d30;
+    --sale-border: #a55771;
+    --sale-muted: #fae3ed;
+    --sale-badge: #ffd6e6;
+    --sale-accent: #ffc7dc;
+}
+
+.storefront-theme--st-patricks {
+    --sale-glow: #38724b;
+    --sale-badge: #ebf9bf;
+    --sale-accent: #e5f69d;
+}
+
+.storefront-theme--easter {
+    --sale-bg: #f1ebfa;
+    --sale-glow: #e7faec;
+    --sale-inset: #f9f6fc;
+    --sale-border: #c4adce;
+    --sale-ink: #372a47;
+    --sale-muted: #534565;
+    --sale-badge: #5e3f76;
+    --sale-accent: #603f7f;
+    --sale-button-ink: #fff;
+}
+
+.storefront-theme--labor-day {
+    --sale-bg: #23313a;
+    --sale-glow: #3d6376;
+    --sale-inset: #1f303a;
+    --sale-border: #557687;
+    --sale-muted: #ebf1f3;
+    --sale-badge: #d4ecf7;
+    --sale-accent: #ffe2a8;
+}
+
+.storefront-theme--columbus-day {
+    --sale-bg: #17333a;
+    --sale-glow: #2f6873;
+    --sale-inset: #142f37;
+    --sale-border: #56828a;
+    --sale-muted: #e2f4f3;
+    --sale-badge: #c9f4ec;
+    --sale-accent: #c3eee7;
+}
+
+.storefront-theme--halloween,
+.storefront-theme--thanksgiving {
+    --sale-bg: #31212c;
+    --sale-glow: #67402e;
+    --sale-inset: #30202d;
+    --sale-border: #936040;
+    --sale-muted: #f1e3d1;
+    --sale-badge: #ffe4bd;
+    --sale-accent: #ffbe83;
+}
+
+.storefront-theme--thanksgiving {
+    --sale-bg: #442b24;
+    --sale-glow: #795334;
+    --sale-inset: #3d281f;
+    --sale-accent: #ffe1ad;
+}
+
+.storefront-theme--christmas {
+    --sale-glow: #516448;
+    --sale-badge: #fff0cf;
+    --sale-accent: #ffe0a0;
+}
+
+/* A palette can replace the colors while keeping the selected holiday. */
+.storefront-palette--ice {
+    --sale-bg: #0d2b46;
+    --sale-glow: #235b75;
+    --sale-inset: #0b2238;
+    --sale-border: #548aa9;
+    --sale-ink: #f5fcff;
+    --sale-muted: #d9eef9;
+    --sale-badge: #baeafe;
+    --sale-accent: #bcecff;
+    --sale-button-ink: #102b40;
+}
+
+.storefront-palette--gold {
+    --sale-bg: #181515;
+    --sale-glow: #614822;
+    --sale-inset: #272016;
+    --sale-border: #8c7247;
+    --sale-ink: #fffbec;
+    --sale-muted: #f0e6d2;
+    --sale-badge: #f4da9a;
+    --sale-accent: #ffdc80;
+    --sale-button-ink: #30210f;
+}
+
+.storefront-palette--evergreen {
+    --sale-bg: #0e352d;
+    --sale-glow: #28634f;
+    --sale-inset: #082b24;
+    --sale-border: #417c68;
+    --sale-ink: #f9fffc;
+    --sale-muted: #deede6;
+    --sale-badge: #c6f2e1;
+    --sale-accent: #ffdfa0;
+    --sale-button-ink: #172d22;
+}
+
+.storefront-palette--rose {
+    --sale-bg: #42192d;
+    --sale-glow: #782941;
+    --sale-inset: #3c1d30;
+    --sale-border: #a55771;
+    --sale-ink: #fff8fb;
+    --sale-muted: #fae3ed;
+    --sale-badge: #ffd6e6;
+    --sale-accent: #ffc7dc;
+    --sale-button-ink: #3b202b;
+}
+
+.storefront-palette--violet {
+    --sale-bg: #201535;
+    --sale-glow: #533579;
+    --sale-inset: #271a3a;
+    --sale-border: #755c99;
+    --sale-ink: #faf6ff;
+    --sale-muted: #e8dcf7;
+    --sale-badge: #ead4ff;
+    --sale-accent: #f0d2ff;
+    --sale-button-ink: #2d1a41;
+}
+
+.storefront-palette--patriot {
+    --sale-bg: #18263f;
+    --sale-glow: #75404c;
+    --sale-inset: #182238;
+    --sale-border: #ad6273;
+    --sale-ink: #fcfbff;
+    --sale-muted: #e1e9fa;
+    --sale-badge: #ffe2df;
+    --sale-accent: #ffdfdc;
+    --sale-button-ink: #27243b;
+}
+
+.storefront-palette--amber {
+    --sale-bg: #39231b;
+    --sale-glow: #744426;
+    --sale-inset: #332217;
+    --sale-border: #9a6847;
+    --sale-ink: #fffaf1;
+    --sale-muted: #f1e3d1;
+    --sale-badge: #ffe4bd;
+    --sale-accent: #ffca94;
+    --sale-button-ink: #322013;
+}
+
+.holiday-offer__body,
+.storefront-ad__body {
+    position: relative;
+}
+
+.holiday-offer__snow,
+.promo-effect {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    mask-image: linear-gradient(108deg, transparent 30%, #000 83%);
+}
+
+:is(.holiday-offer__snow, .promo-effect--snow)::before,
+:is(.holiday-offer__snow, .promo-effect--snow)::after {
+    content: "";
+    position: absolute;
+    inset: -108px -32px 0;
+    background-image:
+        radial-gradient(circle at 19px 27px, #fff9 1px, transparent 2.5px),
+        radial-gradient(circle at 64px 51px, #d9ffed64 2px, transparent 3.5px),
+        radial-gradient(circle at 85px 9px, #fff7 1px, transparent 2px);
+    background-size: 103px 80px;
+}
+
+:is(.holiday-offer__snow, .promo-effect--snow)::after {
+    opacity: .65;
+    background-size: 123px 109px;
+    background-position: 23px 44px;
+}
+
+.promo-effect:not(.promo-effect--snow) {
+    inset-inline-start: 36%;
+    mask-image: linear-gradient(108deg, transparent, #000 72%);
+}
+
+.promo-effect:not(.promo-effect--snow)::before,
+.promo-effect:not(.promo-effect--snow)::after {
+    content: "";
+    position: absolute;
+    display: block;
+}
+
+.promo-effect--shimmer::before {
+    inset: -25% -45%;
+    background: linear-gradient(118deg, transparent 43%, #fff0be06 47%, #ffe0a43b 50%, transparent 58%);
+    transform: translateX(65%);
+}
+
+.promo-effect--confetti::before,
+.promo-effect--confetti::after {
+    inset: -50px -24px 0;
+    background:
+        linear-gradient(35deg, transparent 45%, #ffe09e90 46% 70%, transparent 71%) 22px 18px / 6px 12px,
+        linear-gradient(115deg, transparent 18%, #eea2ff88 19% 68%, transparent 69%) 58px 48px / 9px 5px,
+        linear-gradient(155deg, transparent 19%, #a4f7ff90 20% 78%, transparent 79%) 88px 27px / 5px 9px,
+        linear-gradient(10deg, transparent 12%, #c1e59a66 13% 78%, transparent 79%) 45px 81px / 6px 8px;
+    background-repeat: no-repeat;
+}
+
+.promo-effect--confetti::after {
+    inset-inline-start: 41%;
+    opacity: .7;
+}
+
+.promo-effect--fireworks::before,
+.promo-effect--fireworks::after {
+    inset: 4px 4px auto auto;
+    width: min(88px, 44%);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: repeating-conic-gradient(from 9deg, transparent 0deg 16deg, #fff0be88 18deg 20deg, transparent 23deg 36deg);
+    mask-image: radial-gradient(transparent 25%, #000 44%, transparent 68%);
+    opacity: .55;
+}
+
+.promo-effect--fireworks::after {
+    inset: 42% 32% auto auto;
+    width: min(63px, 33%);
+    background-image: repeating-conic-gradient(from 25deg, transparent 0deg 17deg, #ffc9c7a1 18deg 20deg, transparent 23deg 36deg);
+}
+
+.promo-effect--hearts::before,
+.promo-effect--hearts::after {
+    top: 26%;
+    right: 14%;
+    width: 35px;
+    aspect-ratio: 1;
+    background: #ffd0e477;
+    clip-path: polygon(50% 94%, 12% 56%, 3% 34%, 12% 15%, 28% 9%, 43% 16%, 50% 28%, 58% 16%, 73% 9%, 90% 15%, 98% 34%, 88% 56%);
+    transform: rotate(15deg);
+}
+
+.promo-effect--hearts::after {
+    top: 63%;
+    right: 35%;
+    width: 24px;
+    opacity: .64;
+    transform: rotate(-20deg);
+}
+
+.promo-effect--leaves::before,
+.promo-effect--leaves::after {
+    top: 12%;
+    right: 10%;
+    width: 29px;
+    height: 45px;
+    border-radius: 100% 0 100% 0;
+    background: linear-gradient(135deg, #ffd38d88, #f2984a44 49%, #ffe4af66 50%, #ef9b3544 55%);
+    transform: rotate(19deg);
+}
+
+.promo-effect--leaves::after {
+    top: 57%;
+    right: 35%;
+    width: 22px;
+    height: 34px;
+    transform: rotate(-38deg);
+}
+
+.promo-effect--sparkles::before,
+.promo-effect--sparkles::after {
+    right: 10%;
+    top: 18%;
+    width: 35px;
+    aspect-ratio: 1;
+    background: #fff2c088;
+    clip-path: polygon(50% 0%, 63% 37%, 100% 50%, 63% 63%, 50% 100%, 37% 63%, 0% 50%, 37% 37%);
+}
+
+.promo-effect--sparkles::after {
+    right: 39%;
+    top: 54%;
+    width: 22px;
+    background: #c6effc88;
+}
+
+.promo-effect--glow::before {
+    inset: -12% -34% -18% -13%;
+    background:
+        radial-gradient(ellipse at 64% 26%, #b7dcff44, transparent 49%),
+        radial-gradient(ellipse at 34% 68%, #f1cfef33, transparent 47%);
+    opacity: .65;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .holiday-offer--visible :is(.holiday-offer__snow, .promo-effect--snow)::before { animation: holiday-snowfall 4.8s ease-out both; }
+    .holiday-offer--visible :is(.holiday-offer__snow, .promo-effect--snow)::after { animation: holiday-snowfall 4.8s -.5s ease-out both; }
+    .holiday-offer--visible .promo-effect--shimmer::before { animation: promo-shimmer 3.1s ease-in-out both; }
+    .holiday-offer--visible .promo-effect--confetti::before { animation: promo-confetti 3.8s ease-out both; }
+    .holiday-offer--visible .promo-effect--confetti::after { animation: promo-confetti 4s .2s ease-out both; }
+    .holiday-offer--visible .promo-effect--fireworks::before { animation: promo-burst 3.2s ease-out both; }
+    .holiday-offer--visible .promo-effect--fireworks::after { animation: promo-burst 3.2s .65s ease-out both; }
+    .holiday-offer--visible .promo-effect--hearts::before { animation: promo-hearts 4s ease-out both; }
+    .holiday-offer--visible .promo-effect--hearts::after { animation: promo-hearts 4s .3s ease-out both; }
+    .holiday-offer--visible .promo-effect--leaves::before { animation: promo-leaves 4.3s ease-out both; }
+    .holiday-offer--visible .promo-effect--leaves::after { animation: promo-leaves 4s .3s ease-out both; }
+    .holiday-offer--visible .promo-effect--sparkles::before { animation: promo-sparkles 3s ease-in-out both; }
+    .holiday-offer--visible .promo-effect--sparkles::after { animation: promo-sparkles 3.4s .5s ease-in-out both; }
+    .holiday-offer--visible .promo-effect--glow::before { animation: promo-glow 4.5s ease-in-out both; }
+}
+
+@keyframes holiday-snowfall {
+    from { transform: translate(-8px, -12px); }
+    to { transform: translate(12px, 80px); }
+}
+
+@keyframes promo-shimmer {
+    from { transform: translateX(-48%); }
+    to { transform: translateX(65%); }
+}
+
+@keyframes promo-confetti {
+    from { transform: translate(10px, -10px) rotate(-9deg); opacity: .15; }
+    40% { opacity: .9; }
+    to { transform: translate(26px, 62px) rotate(10deg); opacity: .5; }
+}
+
+@keyframes promo-burst {
+    from { transform: scale(.26); opacity: .1; }
+    44% { transform: scale(1.03); opacity: .85; }
+    to { transform: scale(1.1); opacity: .5; }
+}
+
+@keyframes promo-hearts {
+    from { transform: translateY(18px) rotate(-14deg); opacity: .15; }
+    to { transform: translateY(-10px) rotate(13deg); opacity: .65; }
+}
+
+@keyframes promo-leaves {
+    from { transform: translate(11px, -16px) rotate(-19deg); opacity: .15; }
+    to { transform: translate(-14px, 30px) rotate(22deg); opacity: .7; }
+}
+
+@keyframes promo-sparkles {
+    from, to { transform: scale(.7); opacity: .35; }
+    50% { transform: scale(1.1); opacity: .82; }
+}
+
+@keyframes promo-glow {
+    from, to { transform: translateX(12px); opacity: .5; }
+    55% { transform: translateX(-18px); opacity: 1; }
+}
+
+.holiday-offer__badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 9px;
+    padding: 4px 8px;
+    border: 1px solid var(--sale-border);
+    border-radius: 6px;
+    background: var(--sale-inset);
+    color: var(--sale-badge);
+    font-size: .75rem;
+    font-weight: 800;
+    letter-spacing: .08em;
+    line-height: 1.3;
+    text-transform: uppercase;
+}
+
+.holiday-offer h2,
+.holiday-offer h3 {
+    margin: 0;
+    font-size: clamp(1rem, 2vw, 1.15rem);
+    line-height: 1.3;
+}
+
+.holiday-offer .holiday-offer__price {
+    margin: 4px 0 5px;
+    color: var(--sale-accent);
+    font-size: clamp(1.42rem, 4vw, 1.85rem);
+    letter-spacing: -.025em;
+    line-height: 1.15;
+}
+
+.holiday-offer .holiday-offer__terms {
+    margin: 0;
+    color: var(--sale-muted);
+    font-size: .87rem;
+    line-height: 1.45;
+}
+
+.holiday-offer__action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    margin-top: 13px;
+    padding: 8px 15px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    background: var(--sale-accent);
+    color: var(--sale-button-ink);
+    font: inherit;
+    font-weight: 800;
+    line-height: 1.3;
+    text-decoration: none;
+    text-align: center;
+    cursor: pointer;
+}
+
+.holiday-offer__action:hover { text-decoration: underline; }
+.holiday-offer__action:focus-visible { outline: 3px solid var(--sale-ink); outline-offset: 3px; }
+
+.holiday-offer .holiday-offer__status {
+    margin: 12px 0 0;
+    padding: 7px 10px;
+    border-left: 3px solid var(--sale-accent);
+    border-radius: 0 8px 8px 0;
+    background: var(--sale-inset);
+    color: var(--sale-ink);
+    font-size: .86rem;
+    line-height: 1.45;
+}
+
+.holiday-offer .holiday-offer__description {
+    margin: 6px 0;
+    color: var(--sale-ink);
+    font-size: .92rem;
+    white-space: pre-line;
+}
+
+.storefront-ad {
+    display: block;
+    margin: 14px 0 12px;
+    padding: 13px 15px;
+    text-decoration: none;
+}
+
+.buy-form .storefront-ad { margin-top: 0; }
+.storefront-ad:hover { box-shadow: 0 6px 20px #102f3425; }
+.storefront-ad:focus-visible { outline: 3px solid #257b68; outline-offset: 3px; }
+
+.storefront-ad__label,
+.storefront-ad__title,
+.storefront-ad__price,
+.storefront-ad__text,
+.storefront-ad__action { display: block; }
+
+.storefront-ad__label {
+    color: var(--sale-badge);
+    font-size: .76rem;
+    font-weight: 800;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+.storefront-ad__title { margin-top: 4px; font-size: 1rem; font-weight: 800; }
+.storefront-ad__price { margin-top: 4px; color: var(--sale-accent); font-weight: 800; }
+.storefront-ad__text {
+    margin: 4px 0 9px;
+    color: var(--sale-muted);
+    font-size: .88rem;
+    line-height: 1.5;
+    white-space: pre-line;
+}
+.storefront-ad__action {
+    margin-top: 6px;
+    color: var(--sale-accent);
+    font-size: .84rem;
+    font-weight: 800;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+@media (max-width: 480px) {
+    .holiday-offer__action { width: 100%; }
+}

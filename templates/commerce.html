@@ -1,3 +1,5 @@
+{% from 'holiday_offer.html' import holiday_offer %}
+{% from 'storefront_ad.html' import storefront_ad %}
 {% macro csrf() -%}
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 {%- endmacro %}
@@ -14,6 +16,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ title }} | ClearVINReport</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='commerce.css') }}">
+    {% if advertisement or packs %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='holiday-offer.css') }}">
+    {% endif %}
 </head>
 <body>
 {% set admin_view = admin_customers is defined or admin_customer is defined %}
@@ -23,7 +28,7 @@
         <a href="{{ url_for('admin') }}">← Admin dashboard</a>
         {% elif admin_customer is defined %}
         <a href="{{ url_for('admin_customers') }}">← Customers &amp; orders</a>
-        {% elif used_history %}
+        {% elif used_history or report_expired %}
         <a href="{{ url_for('account') }}">← My Reports</a>
         {% else %}
         <a href="{{ url_for('home') }}">← ClearVINReport</a>
@@ -45,7 +50,7 @@
             <p>Find and reopen a report by VIN or the day you used a credit.</p>
         </div>
     </header>
-    {% elif account_customer %}
+    {% elif account_customer and not report_expired %}
     <header class="overview">
         <div>
             <h1>{{ title }}</h1>
@@ -79,7 +84,9 @@
     <p class="notice" role="status">{{ notice }}</p>
     {% endfor %}
 
-    {% if auth_mode %}
+    {% if report_expired %}
+    <p><a class="button secondary" href="{{ url_for('customer_used_history') }}">Back to Used History</a></p>
+    {% elif auth_mode %}
     {% if auth_mode == 'register' %}
     <p>Save your report credits and access purchased reports from any device.</p>
     {% if member_pack %}
@@ -106,6 +113,7 @@
     {% elif used_history %}
     <section class="panel" aria-labelledby="history-heading">
         <h2 id="history-heading">Used reports</h2>
+        <p>Report links are available for 14 days after redemption. Expired reports stay in your history.</p>
         <form class="search history-search" method="get" action="{{ url_for('customer_used_history') }}">
             <div class="field">
                 <label for="report-search">VIN</label>
@@ -129,9 +137,23 @@
             <li class="row">
                 <div>
                     <strong class="vin-text">{{ report.assigned_vin or 'VIN not recorded' }}</strong>
+                    {% if report.expiring_soon and not report.expired %}
+                    <span class="status status-pending">Expires soon</span>
+                    {% endif %}
                     <div class="muted">Used {{ date(report.assigned_at) }}</div>
+                    {% if report.expires_at %}
+                    <div class="muted">{{ 'Expired' if report.expired else 'Expires' }} {{ date(report.expires_at) }}</div>
+                    {% else %}
+                    <div class="muted">Expiry not recorded</div>
+                    {% endif %}
                 </div>
+                {% if report.expired %}
+                {{ badge('expired') }}
+                {% elif not (report.available|default(true)) %}
+                <span class="status status-expired">Unavailable</span>
+                {% else %}
                 <a class="button secondary" href="{{ url_for('open_customer_report', report_id=report.id) }}"{% if report.assigned_vin %} aria-label="Open report for VIN {{ report.assigned_vin }}"{% endif %}>Open report</a>
+                {% endif %}
             </li>
             {% else %}
             <li class="row">{{ 'No reports match these filters.' if report_search or from_date or to_date else 'Reports you redeem will appear here.' }}</li>
@@ -173,33 +195,46 @@
             <p>Buy a pack to add report credits to your account.</p>
             {% endif %}
         </section>
-        {% if packs %}
-        <section class="panel">
-            <h2>Buy report credits</h2>
-            <p>Credits use available reports when you redeem them.</p>
-            {% for pack in packs %}
-            <article class="order">
-                <h3>{{ pack.title }}</h3>
-                <p><strong>{{ pack.quantity }} reports for {{ money(pack.price) }}</strong> · One-time payment</p>
-                {% if available < pack.quantity %}
-                <p>Temporarily unavailable. This pack needs {{ pack.quantity }} available reports.</p>
-                {% elif not payments_ready %}
-                <p>Checkout is temporarily unavailable.</p>
-                {% elif pending %}
-                <p>Finish or cancel your checkout to buy another pack.</p>
-                {% else %}
-                <form method="post" action="{{ url_for('buy_bundle') }}">
-                    {{ csrf() }}
-                    <input type="hidden" name="pack" value="{{ pack.key }}">
-                    <input type="hidden" name="revision" value="{{ pack.revision }}">
-                    <button type="submit">Get {{ pack.quantity }} reports · {{ money(pack.price) }}</button>
-                </form>
-                {% endif %}
-            </article>
-            {% endfor %}
-        </section>
+        {% set member = packs|selectattr('key', 'equalto', 'member')|first %}
+        {% if member %}
+        {% call holiday_offer(member, money(member.price), anchor='member-pack') %}
+            {% if not payments_ready %}
+                <p class="holiday-offer__status">Member pack checkout is temporarily unavailable.</p>
+            {% elif available < member.quantity %}
+                <p class="holiday-offer__status">This pack needs {{ member.quantity }} available reports.</p>
+            {% elif pending %}
+                <p class="holiday-offer__status">Finish or cancel your checkout to buy another pack.</p>
+            {% else %}
+            <form method="post" action="{{ url_for('buy_bundle') }}">
+                {{ csrf() }}
+                <input type="hidden" name="pack" value="{{ member.key }}">
+                <input type="hidden" name="revision" value="{{ member.revision }}">
+                <button class="holiday-offer__action" type="submit">Get {{ member.quantity }} reports · {{ money(member.price) }}</button>
+            </form>
+            {% endif %}
+        {% endcall %}
         {% endif %}
     </div>
+    {% set bundle = packs|selectattr('key', 'equalto', 'bundle')|first %}
+    {% if bundle %}
+    {% call holiday_offer(bundle, money(bundle.price), anchor='buy-credits') %}
+        {% if not payments_ready %}
+            <p class="holiday-offer__status">Bundle checkout is temporarily unavailable.</p>
+        {% elif available < bundle.quantity %}
+            <p class="holiday-offer__status">This bundle is currently out of stock.</p>
+        {% elif pending %}
+            <p class="holiday-offer__status">Finish or cancel your checkout to buy another pack.</p>
+        {% else %}
+            <form method="post" action="{{ url_for('buy_bundle') }}">
+                {{ csrf() }}
+                <input type="hidden" name="pack" value="{{ bundle.key }}">
+                <input type="hidden" name="revision" value="{{ bundle.revision }}">
+                <button class="holiday-offer__action" type="submit">Get the bundle →</button>
+            </form>
+        {% endif %}
+    {% endcall %}
+    {% endif %}
+    {{ storefront_ad(advertisement) }}
     <section class="panel" id="account-security">
         <h2>Account security</h2>
         <details>
@@ -277,10 +312,12 @@
         <p class="muted">Portal opens record when ClearVINReport redirects a customer to the report provider. Older opens were never recorded, and the provider’s page load cannot be verified here.</p>
         {% for report in reports %}
         <article class="order redemption-entry" id="report-{{ report.id }}">
-            <h3 class="order-heading"><span class="vin-text">{{ report.assigned_vin or 'VIN not recorded' }}</span> {{ badge('hidden' if report.report_hidden_at else 'visible') }}</h3>
+            <h3 class="order-heading"><span class="vin-text">{{ report.assigned_vin or 'VIN not recorded' }}</span>
+            {{ badge('hidden' if report.report_hidden_at else 'expired' if report.expired else 'visible') }}</h3>
             <dl class="order-data redemption-meta">
                 <div><dt>Report link ID</dt><dd>#{{ report.id }}</dd></div>
                 <div><dt>Assigned at</dt><dd>{{ date(report.assigned_at) }}</dd></div>
+                <div><dt>Portal access ends</dt><dd>{{ date(report.expires_at) }}</dd></div>
                 <div><dt>Credit deducted</dt><dd>1</dd></div>
                 <div>
                     <dt>Portal opens</dt>
