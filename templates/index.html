@@ -454,7 +454,7 @@
                     <div class="flow-note">Apple Pay or card checkout available through Stripe</div>
                 </section>
 
-                {{ storefront_ad(advertisement) }}
+                {{ storefront_ad(advertisement, sign_in_url=url_for('customer_auth', mode='sign-in') if not customer else none) }}
 
                 <button class="btn" id="buy-button" type="submit" disabled>Verify VIN to Continue</button>
             </form>

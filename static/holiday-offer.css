@@ -573,6 +573,31 @@
 .storefront-ad:hover { box-shadow: 0 6px 20px #102f3425; }
 .storefront-ad:focus-visible { outline: 3px solid #257b68; outline-offset: 3px; }
 
+.storefront-ad a.storefront-ad__body {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+}
+
+.storefront-ad__signin {
+    position: relative;
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    margin-top: 8px;
+    padding: 6px 12px;
+    border: 1px solid var(--sale-border);
+    border-radius: 9px;
+    color: var(--sale-accent);
+    background: var(--sale-inset);
+    font-size: .875rem;
+    font-weight: 800;
+    text-decoration: none;
+}
+
+.storefront-ad__signin:hover { text-decoration: underline; }
+.storefront-ad a:focus-visible { outline: 2px solid var(--sale-accent); outline-offset: 3px; }
+
 .storefront-ad__label,
 .storefront-ad__title,
 .storefront-ad__price,
